@@ -41,6 +41,9 @@ class MotionLib():
 
         motion_time = phase * motion_len
         return motion_time
+
+    def get_time_at_phase(self, motion_ids, phase):
+        return phase * self._motion_lengths[motion_ids]
     
     def get_motion_file(self, motion_id):
         return self._motion_files[motion_id]

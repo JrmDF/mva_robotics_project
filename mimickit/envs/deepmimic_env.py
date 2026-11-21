@@ -8,6 +8,7 @@ import envs.char_env as char_env
 import engines.engine as engine
 import util.stats_tracker as stats_tracker
 import util.torch_util as torch_util
+from util.logger import Logger
 
 class DeepMimicEnv(char_env.CharEnv):
     def __init__(self, env_config, engine_config, num_envs, device, visualize, record_video=False):
@@ -38,6 +39,18 @@ class DeepMimicEnv(char_env.CharEnv):
         self._reward_key_pos_scale = env_config.get("reward_key_pos_scale")
         
         self._visualize_ref_char = env_config.get("visualize_ref_char", True)
+
+        # Reverse Curriculum (RC) settings
+        rc = env_config.get("reverse_curriculum", {})
+        self._rc_enable = rc.get("enable", False)
+        self._rc_num_intervals = rc.get("num_intervals", 10)
+        self._rc_eps_per_interval = rc.get("episodes_per_interval", 100)
+        self._rc_eps_per_stage = self._rc_eps_per_interval * num_envs
+        self._rc_stage = self._rc_num_intervals - 1
+        self._rc_n_started = 0
+        # tenseur 0-d modifié en place (évite la recompilation du @torch.compile de _reset_ref_motion)
+        self._rc_phase = torch.zeros((), device=device, dtype=torch.float)
+        self._set_rc_stage(self._rc_stage)
         
         super().__init__(env_config=env_config, engine_config=engine_config,
                          num_envs=num_envs, device=device, visualize=visualize,
@@ -70,6 +83,8 @@ class DeepMimicEnv(char_env.CharEnv):
             self._diagnostics["dof_vel_err"] = err_stats[4]
             self._diagnostics["root_vel_err"] = err_stats[5]
             self._diagnostics["root_ang_vel_err"] = err_stats[6]
+        if (self._rc_enable):
+            self._diagnostics["rc_stage"] = float(self._rc_num_intervals - 1 - self._rc_stage)
 
         diag = super().record_diagnostics()
         return diag
@@ -277,12 +292,29 @@ class DeepMimicEnv(char_env.CharEnv):
     def _sample_motion_times(self, n):
         motion_ids = self._motion_lib.sample_motions(n)
 
-        if (self._rand_reset):
+        if (self._rc_enable):
+            motion_times = self._motion_lib.get_time_at_phase(motion_ids, self._rc_phase)
+        elif (self._rand_reset):
             motion_times = self._motion_lib.sample_time(motion_ids)
         else:
             motion_times = torch.zeros(n, dtype=torch.float, device=self._device)
 
         return motion_ids, motion_times
+
+    def _set_rc_stage(self, stage):
+        N = self._rc_num_intervals
+        self._rc_stage = stage
+        self._rc_phase.fill_(stage / N)
+        self._rc_n_started = 0
+        return
+
+    def _update_reverse_curriculum(self, num_new_episodes):
+
+        if (self._rc_n_started >= self._rc_eps_per_stage and self._rc_stage > 0):
+            self._set_rc_stage(self._rc_stage - 1)
+
+        self._rc_n_started += num_new_episodes
+        return
 
     def _build_data_buffers(self):
         super()._build_data_buffers()
@@ -334,7 +366,7 @@ class DeepMimicEnv(char_env.CharEnv):
         
         char_id = self._get_char_id()
         root_pos = self._engine.get_root_pos_obs(char_id, env_ids)
-        root_rot = self._engine.get_root_rot_obs(char_id, env_ids)
+        root_rot = self._engine.get_root_rot_obs(char_id,   )
         root_vel = self._engine.get_root_vel_obs(char_id, env_ids)
         root_ang_vel = self._engine.get_root_ang_vel_obs(char_id, env_ids)
         dof_pos = self._engine.get_dof_pos_obs(char_id, env_ids)
