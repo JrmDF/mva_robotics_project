@@ -410,9 +410,6 @@ def compute_char_obs(root_pos, root_rot, root_vel, root_ang_vel, joint_rot, dof_
     joint_rot_flat = torch.reshape(joint_rot, [joint_rot.shape[0] * joint_rot.shape[1], joint_rot.shape[2]])
     joint_rot_obs_flat = torch_util.quat_to_tan_norm(joint_rot_flat)
     joint_rot_obs = torch.reshape(joint_rot_obs_flat, [joint_rot.shape[0], joint_rot.shape[1] * joint_rot_obs_flat.shape[-1]])
-
-    print("DBG shapes:", "global_obs", global_obs, "| root_rot", tuple(root_rot.shape),
-          "| root_rot_obs", tuple(root_rot_obs.shape), "| root_vel_obs", tuple(root_vel_obs.shape))
     
     obs = [root_rot_obs, root_vel_obs, root_ang_vel_obs, joint_rot_obs, dof_vel]
 
