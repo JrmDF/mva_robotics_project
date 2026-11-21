@@ -9,3 +9,5 @@ pyglet
 tensorboardX
 torch>=1.9.1
 wandb>=0.17.4
+newton-physics
+warp-lang=1.6.1
