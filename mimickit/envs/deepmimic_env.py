@@ -164,6 +164,9 @@ class DeepMimicEnv(char_env.CharEnv):
         return col
 
     def _reset_char(self, env_ids):
+        if (self._rc_enable):
+            self._update_reverse_curriculum(len(env_ids))
+
         self._reset_ref_motion(env_ids)
         self._ref_state_init(env_ids)
 
@@ -366,7 +369,7 @@ class DeepMimicEnv(char_env.CharEnv):
         
         char_id = self._get_char_id()
         root_pos = self._engine.get_root_pos_obs(char_id, env_ids)
-        root_rot = self._engine.get_root_rot_obs(char_id,   )
+        root_rot = self._engine.get_root_rot_obs(char_id, env_ids)
         root_vel = self._engine.get_root_vel_obs(char_id, env_ids)
         root_ang_vel = self._engine.get_root_ang_vel_obs(char_id, env_ids)
         dof_pos = self._engine.get_dof_pos_obs(char_id, env_ids)
