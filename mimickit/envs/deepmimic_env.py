@@ -21,7 +21,11 @@ class DeepMimicEnv(char_env.CharEnv):
         self._tar_obs_steps = env_config.get("tar_obs_steps", [1])
         self._tar_obs_steps = torch.tensor(self._tar_obs_steps, device=device, dtype=torch.long)
         self._rand_reset = env_config.get("rand_reset", True)
-        
+        # Reset rule used in TEST mode (evaluation). Defaults to `rand_reset`, which keeps
+        # the original behaviour. Set to False to always evaluate from the start of the
+        # motion, so that runs trained with and without RSI are evaluated identically.
+        self._test_rand_reset = env_config.get("test_rand_reset", self._rand_reset)
+
         self._ref_char_offset = torch.tensor(env_config["ref_char_offset"], device=device, dtype=torch.float)
         self._log_tracking_error = env_config.get("log_tracking_error", False)
         
@@ -277,7 +281,12 @@ class DeepMimicEnv(char_env.CharEnv):
     def _sample_motion_times(self, n):
         motion_ids = self._motion_lib.sample_motions(n)
 
-        if (self._rand_reset):
+        if (self._mode == base_env.EnvMode.TEST):
+            rand_reset = self._test_rand_reset
+        else:
+            rand_reset = self._rand_reset
+
+        if (rand_reset):
             motion_times = self._motion_lib.sample_time(motion_ids)
         else:
             motion_times = torch.zeros(n, dtype=torch.float, device=self._device)

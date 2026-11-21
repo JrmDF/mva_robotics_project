@@ -5,3 +5,11 @@ __pycache__/
 output/
 .vscode/
 wandb/
+
+# MimicKit data downloaded by scripts/runpod/setup_runpod.sh
+data/assets/
+data/motions/
+
+# Isaac Gym package (NVIDIA license, do not commit; ~200-650 MB)
+IsaacGym_Preview_4_Package*
+*.download/
