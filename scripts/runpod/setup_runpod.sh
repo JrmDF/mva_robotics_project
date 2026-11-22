@@ -2,31 +2,41 @@
 # =============================================================================
 # MimicKit + Isaac Gym environment setup for a RunPod GPU pod.
 #
-# Safe to re-run: every step is skipped if already done. Everything is installed
-# under /workspace (the persistent volume), so a pod restart does not wipe it.
+# Safe to re-run: every step is skipped if already done.
 #
-# Prerequisites (do these before running):
-#   1. Pod: any NVIDIA GPU (e.g. RTX 4090), Ubuntu 22.04 template
-#      (e.g. "RunPod PyTorch"), with a network/persistent volume at /workspace.
+# Storage layout (tested on RunPod, Ubuntu 24.04, RTX 4090):
+#   - Local container disk ($HOME): this repo, the conda env, extracted Isaac Gym,
+#     training outputs. Fast, but wiped when the pod is stopped/restarted.
+#   - Persistent volume (/workspace): only plain archives (Isaac Gym package,
+#     MimicKit_Data.zip, a git bundle of this repo) and result backups.
+#     RunPod network volumes (fuse.geesefs) are slow for many small files and
+#     forbid chmod/utime, which breaks git, conda and shutil.copy, so do not put
+#     the repo or the env there. After a restart, re-clone and re-run this script
+#     (~10 min, no re-upload/re-download needed).
+#
+# Prerequisites:
+#   1. Pod with an NVIDIA GPU (e.g. RTX 4090; not Blackwell/RTX 50xx, unsupported
+#      by torch 2.4.1) and a volume mounted at /workspace.
 #   2. Download "IsaacGym_Preview_4_Package.tar.gz" (or .tar) from
-#      https://developer.nvidia.com/isaac-gym (requires a free NVIDIA account)
-#      and upload it to /workspace/ (e.g. with `runpodctl send` or scp).
-#   3. Clone this repo into /workspace and check out the branch:
-#        cd /workspace && git clone <repo-url> && cd mva_robotics_project
-#        git checkout jiahua/mimickit
+#      https://developer.nvidia.com/isaac-gym (free NVIDIA account) and upload it
+#      to /workspace/ (scp needs the "SSH over exposed TCP" address).
+#   3. Get this repo onto the local disk, e.g. (private repo, no token on the pod):
+#        on the laptop: git bundle create mva.bundle jiahua/mimickit
+#                       scp -P <port> mva.bundle root@<ip>:/workspace/
+#        on the pod:    git clone -b jiahua/mimickit /workspace/mva.bundle ~/mva_robotics_project
 #
-# Usage (from anywhere):
+# Usage:
 #   bash scripts/runpod/setup_runpod.sh                 # setup + checks
 #   RUN_SMOKE_TEST=1 bash scripts/runpod/setup_runpod.sh # + short training run
 #
 # Afterwards, in every new shell:
-#   source /workspace/miniforge3/etc/profile.d/conda.sh && conda activate mimickit
+#   source ~/miniforge3/etc/profile.d/conda.sh && conda activate mimickit
 # =============================================================================
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WORKSPACE="${WORKSPACE:-/workspace}"
-CONDA_DIR="${CONDA_DIR:-$WORKSPACE/miniforge3}"
+CONDA_DIR="${CONDA_DIR:-$HOME/miniforge3}"
 ENV_NAME="${ENV_NAME:-mimickit}"
 # Browsers (e.g. Safari) often save the archive decompressed as .tar; accept both.
 if [ -z "${ISAACGYM_TAR:-}" ]; then
@@ -35,7 +45,7 @@ if [ -z "${ISAACGYM_TAR:-}" ]; then
     done
     ISAACGYM_TAR="${ISAACGYM_TAR:-$WORKSPACE/IsaacGym_Preview_4_Package.tar.gz}"
 fi
-ISAACGYM_DIR="${ISAACGYM_DIR:-$WORKSPACE/isaacgym}"
+ISAACGYM_DIR="${ISAACGYM_DIR:-$HOME/isaacgym}"
 DATA_ZIP="${DATA_ZIP:-$WORKSPACE/MimicKit_Data.zip}"
 # Official MimicKit assets/motions/models archive (link from the MimicKit README).
 DATA_URL="https://1sfu-my.sharepoint.com/:u:/g/personal/xbpeng_sfu_ca/EclKq9pwdOBAl-17SogfMW0Bved4sodZBQ_5eZCiz9O--w?e=bqXBaa&download=1"

@@ -12,6 +12,10 @@ import util.torch_util as torch_util
 class DeepMimicEnv(char_env.CharEnv):
     def __init__(self, env_config, engine_config, num_envs, device, visualize, record_video=False):
         self._enable_early_termination = env_config["enable_early_termination"]
+        # Early termination used in TEST mode (evaluation). Defaults to the training setting.
+        # The DeepMimic paper evaluates its RSI/ET ablation with early termination disabled.
+        self._test_enable_early_termination = env_config.get("test_enable_early_termination",
+                                                             self._enable_early_termination)
         self._num_phase_encoding = env_config.get("num_phase_encoding", 0)
 
         self._pose_termination = env_config.get("pose_termination", False)
@@ -469,6 +473,11 @@ class DeepMimicEnv(char_env.CharEnv):
         motion_len_term = motion_loop_mode != motion.LoopMode.WRAP.value
 
         track_root = self._track_global_root()
+
+        if (self._mode == base_env.EnvMode.TEST):
+            enable_early_termination = self._test_enable_early_termination
+        else:
+            enable_early_termination = self._enable_early_termination
         
         char_id = self._get_char_id()
         root_rot = self._engine.get_root_rot(char_id)
@@ -487,7 +496,7 @@ class DeepMimicEnv(char_env.CharEnv):
                                          pose_termination=self._pose_termination,
                                          pose_termination_dist=self._pose_termination_dist,
                                          global_obs=self._global_obs,
-                                         enable_early_termination=self._enable_early_termination,
+                                         enable_early_termination=enable_early_termination,
                                          motion_times=motion_times,
                                          motion_len=motion_len,
                                          motion_len_term=motion_len_term,
