@@ -102,6 +102,20 @@ cat > "$hook_dir/isaacgym_ld_path.sh" <<'EOF'
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
 EOF
 export LD_LIBRARY_PATH="$CONDA_PREFIX/lib:${LD_LIBRARY_PATH:-}"
+
+# Video recording needs Vulkan. In RunPod containers the default NVIDIA Vulkan ICD
+# (libGLX_nvidia.so.0) fails without an X display ("Found no drivers"), which makes
+# Isaac Gym segfault in create_sim. Registering the driver through libEGL_nvidia
+# works headless. Only used when a graphics device is requested (--video true).
+mkdir -p "$HOME/vulkan"
+cat > "$HOME/vulkan/nvidia_egl_icd.json" <<'EOF2'
+{
+    "file_format_version" : "1.0.1",
+    "ICD": { "library_path": "libEGL_nvidia.so.0", "api_version" : "1.3.0" }
+}
+EOF2
+echo 'export VK_ICD_FILENAMES="$HOME/vulkan/nvidia_egl_icd.json"' > "$hook_dir/vulkan_egl_icd.sh"
+export VK_ICD_FILENAMES="$HOME/vulkan/nvidia_egl_icd.json"
 echo "python: $(python --version) at $(command -v python)"
 
 # -----------------------------------------------------------------------------
