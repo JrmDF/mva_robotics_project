@@ -10,6 +10,10 @@ per-step reward in [0, 1]) next to the values reported in Table 5 of the DeepMim
 paper (dashed lines). This is only meaningful when test episodes always last the full
 horizon, i.e. with test_enable_early_termination: False (our env configs).
 
+For runs with failure-prioritized RSI (logged Rsi_Fail_XX / Rsi_Prob_XX columns), a
+second figure shows the per-phase failure rate and start-bin sampling probability over
+training (mean over seeds).
+
 Only needs numpy + matplotlib, so it can run on a laptop after copying `output/`:
     python scripts/plot_rsi_results.py --root output/rsi_spinkick --motion spinkick
 """
@@ -25,6 +29,7 @@ import numpy as np
 COND_STYLE = {
     "norsi": dict(label="No RSI (start at t=0)", color="#d62728"),
     "rsi": dict(label="Uniform-time RSI", color="#1f77b4"),
+    "frsi": dict(label="Failure-prioritized RSI", color="#2ca02c"),
 }
 # Table 5 of Peng et al. 2018 (DeepMimic): normalized average return, evaluated from a
 # fixed initial state with early termination disabled. "rsi" = RSI + ET, "norsi" = ET only.
@@ -107,6 +112,47 @@ def stack(seed_logs, key, window):
     return x, ys
 
 
+def samples_to_reach(log, key, threshold):
+    """First logged sample count at which `key` >= threshold (nan if never)."""
+    idx = np.where(log[key] >= threshold)[0]
+    return log["Samples"][idx[0]] if len(idx) else np.nan
+
+
+def rsi_columns(log, prefix):
+    cols = sorted(k for k in log if k.startswith(prefix))
+    return np.stack([log[k] for k in cols], axis=0) if cols else None  # [bins, T]
+
+
+def plot_rsi_heatmaps(runs, motion, motion_length, out_dir):
+    for cond, seeds in runs.items():
+        logs = [l for l in seeds.values() if "Rsi_Prob_00" in l]
+        if not logs:
+            continue
+        n = min(len(l["Samples"]) for l in logs)
+        x = logs[0]["Samples"][:n] / 1e6
+        fail = np.mean([rsi_columns(l, "Rsi_Fail_")[:, :n] for l in logs], axis=0)
+        prob = np.mean([rsi_columns(l, "Rsi_Prob_")[:, :n] for l in logs], axis=0)
+        num_bins = fail.shape[0]
+
+        fig, axes = plt.subplots(1, 2, figsize=(11, 3.8))
+        for ax, data, title, cmap in [(axes[0], fail, "Failure rate within horizon", "magma"),
+                                      (axes[1], prob * num_bins, "Start-bin probability x num_bins\n(1 = uniform)", "viridis")]:
+            im = ax.imshow(data, aspect="auto", origin="lower", cmap=cmap,
+                           extent=[x[0], x[-1], 0, motion_length])
+            ax.set_xlabel("Samples [millions]")
+            ax.set_ylabel("Start phase in the clip [s]")
+            ax.set_title(title, fontsize=10)
+            fig.colorbar(im, ax=ax)
+        style = COND_STYLE.get(cond, dict(label=cond))
+        fig.suptitle(f"{motion}: {style['label']} (mean over {len(logs)} seed(s), {num_bins} bins)")
+        fig.tight_layout()
+        for ext in ("png", "pdf"):
+            path = os.path.join(out_dir, f"rsi_{motion}_{cond}_heatmap.{ext}")
+            fig.savefig(path, dpi=200)
+            print(f"saved {path}")
+        plt.close(fig)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -120,6 +166,10 @@ def main():
                         help="moving-average window in log points (1 = none)")
     parser.add_argument("--last", type=int, default=5,
                         help="number of final log points averaged in the summary")
+    parser.add_argument("--thresholds", type=float, nargs="+", default=[0.6, 0.8, 0.85],
+                        help="normalized-return levels for the samples-to-threshold summary")
+    parser.add_argument("--motion_length", type=float, default=1.28,
+                        help="clip length in seconds (y axis of the RSI heatmaps)")
     args = parser.parse_args()
 
     runs = load_runs(args.root, args.horizon_steps)
@@ -178,6 +228,18 @@ def main():
                 ref = f"   paper: {paper}" if paper is not None else ""
                 print(f"  {key:<24} {cond:<6} {np.mean(finals):10.3f} +/- {np.std(finals):.3f}"
                       f"  (n={len(finals)}){ref}")
+
+    if any(NORM_KEY in l for seeds in runs.values() for l in seeds.values()):
+        print("\nSamples [millions] to first reach a normalized test return (mean +/- std over seeds;"
+              " runs that never reach it are excluded and counted):")
+        for th in args.thresholds:
+            for cond, seeds in runs.items():
+                vals = np.array([samples_to_reach(l, NORM_KEY, th) for l in seeds.values()]) / 1e6
+                ok = vals[~np.isnan(vals)]
+                txt = f"{ok.mean():8.1f} +/- {ok.std():5.1f}" if len(ok) else "     never      "
+                print(f"  >= {th:<5} {cond:<6} {txt}  ({len(ok)}/{len(vals)} runs reached)")
+
+    plot_rsi_heatmaps(runs, args.motion, args.motion_length, args.out)
 
 
 if __name__ == "__main__":

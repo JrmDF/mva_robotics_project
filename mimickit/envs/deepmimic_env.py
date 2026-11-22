@@ -3,6 +3,7 @@ import torch
 
 import anim.motion as motion
 import anim.motion_lib as motion_lib
+import envs.adaptive_rsi as adaptive_rsi
 import envs.base_env as base_env
 import envs.char_env as char_env
 import engines.engine as engine
@@ -29,6 +30,18 @@ class DeepMimicEnv(char_env.CharEnv):
         # the original behaviour. Set to False to always evaluate from the start of the
         # motion, so that runs trained with and without RSI are evaluated identically.
         self._test_rand_reset = env_config.get("test_rand_reset", self._rand_reset)
+        # How RSI start times are sampled during training (only used if rand_reset):
+        #   "uniform": t ~ U(0, motion length) (original DeepMimic RSI)
+        #   "failure": failure-prioritized RSI, see envs/adaptive_rsi.py
+        self._rsi_mode = env_config.get("rsi_mode", "uniform")
+        assert self._rsi_mode in ["uniform", "failure"], "Unsupported rsi_mode: {}".format(self._rsi_mode)
+        self._rsi_config = dict(num_bins=env_config.get("rsi_num_bins", 16),
+                                lam=env_config.get("rsi_lambda", 0.5),
+                                alpha=env_config.get("rsi_alpha", 1.0),
+                                eps=env_config.get("rsi_eps", 0.05),
+                                fail_horizon=env_config.get("rsi_fail_horizon", 0.5),
+                                stat_decay=env_config.get("rsi_stat_decay", 0.995))
+        self._rsi_sampler = None # built in _build_data_buffers, once the motions are loaded
 
         self._ref_char_offset = torch.tensor(env_config["ref_char_offset"], device=device, dtype=torch.float)
         self._log_tracking_error = env_config.get("log_tracking_error", False)
@@ -61,7 +74,12 @@ class DeepMimicEnv(char_env.CharEnv):
         return 0.0
     
     def set_mode(self, mode):
+        prev_mode = self._mode
         super().set_mode(mode)
+
+        if (self._rsi_sampler is not None and self._mode != prev_mode):
+            # episodes that are still running were started under the other mode's reset rule
+            self._rsi_sampler.cancel_pending()
 
         if (self._mode == base_env.EnvMode.TEST):
             if (self._log_tracking_error):
@@ -78,6 +96,14 @@ class DeepMimicEnv(char_env.CharEnv):
             self._diagnostics["dof_vel_err"] = err_stats[4]
             self._diagnostics["root_vel_err"] = err_stats[5]
             self._diagnostics["root_ang_vel_err"] = err_stats[6]
+
+        if (self._rsi_sampler is not None):
+            # averaged over motions; logged as Rsi_Fail_XX / Rsi_Prob_XX columns
+            fail_rates = torch.mean(self._rsi_sampler.get_fail_rates(), dim=0)
+            probs = torch.mean(self._rsi_sampler.get_probs(), dim=0)
+            for k in range(self._rsi_sampler.get_num_bins()):
+                self._diagnostics["rsi_fail_{:02d}".format(k)] = fail_rates[k]
+                self._diagnostics["rsi_prob_{:02d}".format(k)] = probs[k]
 
         diag = super().record_diagnostics()
         return diag
@@ -156,9 +182,23 @@ class DeepMimicEnv(char_env.CharEnv):
             col = np.array([0.5, 0.9, 0.1])
         return col
 
+    def step(self, action):
+        result = super().step(action)
+
+        if (self._rsi_sampler is not None and self._mode == base_env.EnvMode.TRAIN):
+            # kept outside of the torch.compile'd _post_physics_step
+            self._rsi_sampler.update(self._time_buf, self._done_buf,
+                                     fail_flag=base_env.DoneFlags.FAIL.value,
+                                     null_flag=base_env.DoneFlags.NULL.value)
+        return result
+
     def _reset_char(self, env_ids):
         self._reset_ref_motion(env_ids)
         self._ref_state_init(env_ids)
+
+        if (self._rsi_sampler is not None and self._mode == base_env.EnvMode.TRAIN):
+            self._rsi_sampler.start_episodes(env_ids, self._motion_ids[env_ids],
+                                             self._motion_time_offsets[env_ids])
 
         if (self._enable_ref_char()):
             self._reset_ref_char(env_ids)
@@ -291,7 +331,10 @@ class DeepMimicEnv(char_env.CharEnv):
             rand_reset = self._rand_reset
 
         if (rand_reset):
-            motion_times = self._motion_lib.sample_time(motion_ids)
+            if (self._rsi_sampler is not None and self._mode == base_env.EnvMode.TRAIN):
+                motion_times = self._rsi_sampler.sample_times(motion_ids)
+            else:
+                motion_times = self._motion_lib.sample_time(motion_ids)
         else:
             motion_times = torch.zeros(n, dtype=torch.float, device=self._device)
 
@@ -303,6 +346,12 @@ class DeepMimicEnv(char_env.CharEnv):
         if (self._log_tracking_error):
             num_track_errors = 7
             self._error_tracker = stats_tracker.StatsTracker(num_track_errors, device=self._device)
+
+        if (self._rand_reset and self._rsi_mode == "failure"):
+            self._rsi_sampler = adaptive_rsi.FailureRSISampler(num_envs=self.get_num_envs(),
+                                                               motion_lengths=self._motion_lib.get_motion_lengths(),
+                                                               device=self._device,
+                                                               **self._rsi_config)
         return
     
     def _build_envs(self, env_config, num_envs):

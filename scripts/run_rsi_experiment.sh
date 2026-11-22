@@ -6,6 +6,9 @@
 #
 #   norsi : training episodes always start at t = 0            ("ET" column in Table 5)
 #   rsi   : training episodes start at t ~ U(0, motion length) ("RSI + ET" column)
+#   frsi  : failure-prioritized RSI (extension, envs/adaptive_rsi.py): start phases with
+#           a high early-termination rate are sampled more often. Not run by default:
+#           CONDS="frsi" bash scripts/run_rsi_experiment.sh   (same OUT_ROOT -> same plots)
 #
 # Both conditions are evaluated with the paper's ablation protocol (fixed start at
 # t = 0, early termination disabled), see the test_* keys in the env configs.
@@ -23,7 +26,7 @@
 # Options via environment variables (defaults in brackets):
 #   MOTION          [spinkick]   uses args/deepmimic_humanoid_${MOTION}_${cond}_args.txt
 #   SEEDS           ["0 1 2"]
-#   CONDS           ["norsi rsi"]
+#   CONDS           ["norsi rsi"]   (add/use "frsi" for the extension)
 #   MAX_SAMPLES     [300000000]  env steps per run
 #   NUM_ENVS        [4096]
 #   PARALLEL        [2]          number of runs sharing the GPU at the same time
