@@ -33,6 +33,9 @@ COND_STYLE = {
 }
 # Table 5 of Peng et al. 2018 (DeepMimic): normalized average return, evaluated from a
 # fixed initial state with early termination disabled. "rsi" = RSI + ET, "norsi" = ET only.
+# Clip lengths in seconds (DeepMimic / MimicKit humanoid motions), y axis of the heatmaps.
+MOTION_LENGTHS = {"spinkick": 1.28, "backflip": 1.75, "sideflip": 2.44, "walk": 1.27}
+
 PAPER_TABLE5 = {
     "backflip": {"rsi": 0.791, "norsi": 0.730},
     "sideflip": {"rsi": 0.823, "norsi": 0.717},
@@ -168,10 +171,13 @@ def main():
                         help="number of final log points averaged in the summary")
     parser.add_argument("--thresholds", type=float, nargs="+", default=[0.6, 0.8, 0.85],
                         help="normalized-return levels for the samples-to-threshold summary")
-    parser.add_argument("--motion_length", type=float, default=1.28,
-                        help="clip length in seconds (y axis of the RSI heatmaps)")
+    parser.add_argument("--motion_length", type=float, default=None,
+                        help="clip length in seconds (y axis of the RSI heatmaps); "
+                             "default: looked up from --motion in MOTION_LENGTHS")
     args = parser.parse_args()
 
+    if args.motion_length is None:
+        args.motion_length = MOTION_LENGTHS.get(args.motion, 1.0)
     runs = load_runs(args.root, args.horizon_steps)
     if not runs:
         raise SystemExit(f"No runs with a log.txt found under {args.root}")
