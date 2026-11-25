@@ -5,3 +5,13 @@ __pycache__/
 output/
 .vscode/
 wandb/
+
+outputs/
+output/
+logs/
+*.pt
+*.pth
+*.onnx
+*.mp4
+*.avi
+*.gif
