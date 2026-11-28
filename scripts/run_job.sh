@@ -27,7 +27,7 @@ echo "[$(date '+%Y-%m-%d %H:%M:%S')] START : ${RUN_NAME}"
 echo "Output directory : ${OUT_DIR}"
 echo "=================================================================="
 
-python run.py \
+PYTHONPATH="$REPO_ROOT/mimickit:$PYTHONPATH" python mimickit/run.py \
   --mode train \
   --env_config "$ENV_CONFIG" \
   --agent_config "$AGENT_CONFIG" \
