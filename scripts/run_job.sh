@@ -1,20 +1,19 @@
 #!/bin/bash
-set -e
+set -eo  pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-# Arguments : <method> <motion> <seed> <env_config> [max_samples] [num_envs] [agent_config] [engine_config]
+# Arguments : <method> <motion> <seed> [max_samples] [num_envs] [agent_config] [engine_config]
 METHOD=$1
 MOTION=$2
 SEED=$3
-ENV_CONFIG=$4
+MAX_SAMPLES=${4:-400000000} # 200M samples par défaut (ajuste selon ton budget temps)
+NUM_ENVS=${5:-4096}
+AGENT_CONFIG=${6:-"data/agents/deepmimic_humanoid_ppo_agent.yaml"}
+ENGINE_CONFIG=${7:-"data/engines/newton_engine.yaml"}
 
-MAX_SAMPLES=${5:-400000000} # 200M samples par défaut (ajuste selon ton budget temps)
-NUM_ENVS=${6:-4096}
-AGENT_CONFIG=${7:-"data/agents/deepmimic_humanoid_ppo_agent.yaml"}
-ENGINE_CONFIG=${8:-"data/engines/newton_engine.yaml"}
-
+ENV_CONFIG="data/envs/deepmimic_humanoid_${METHOD}_${MOTION}_env.yaml"
 RUN_NAME="${MOTION}_${METHOD}_seed${SEED}"
 OUT_DIR="/workspace/outputs/${MOTION}/${METHOD}/seed_${SEED}"
 mkdir -p "$OUT_DIR"
@@ -27,7 +26,7 @@ echo "[$(date '+%Y-%m-%d %H:%M:%S')] START : ${RUN_NAME}"
 echo "Output directory : ${OUT_DIR}"
 echo "=================================================================="
 
-python run.py \
+PYTHONPATH="$REPO_ROOT/mimickit:$PYTHONPATH" python mimickit/run.py \
   --mode train \
   --env_config "$ENV_CONFIG" \
   --agent_config "$AGENT_CONFIG" \
