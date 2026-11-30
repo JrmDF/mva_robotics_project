@@ -1,0 +1,11 @@
+motion:      sideflip
+condition:   frsi_randet
+seed:        2
+max_samples: 300000000
+num_envs:    4096
+parallel:    2
+git commit:  5c5aed7d8044fb9b37ffb16446e2d02e02dbe8f0
+gpu:         NVIDIA GeForce RTX 4090
+started:     2026-11-30 00:58:28
+command:     python mimickit/run.py --arg_file args/deepmimic_humanoid_sideflip_frsi_randet_args.txt --mode train --rand_seed 2 --num_envs 4096 --max_samples 300000000 --out_dir output/rsi_sideflip_randet/frsi_randet/seed2 --logger tb --save_int_models true --visualize false
+finished:    2026-11-30 02:15:24 (76 min)

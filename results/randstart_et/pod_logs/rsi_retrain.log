@@ -1,0 +1,16 @@
+[2026-11-30 08:08:37] STEP: sideflip RSI retraining (test: random start, ET on)
+Importing module 'gym_38' (/root/isaacgym/python/isaacgym/_bindings/linux-x86_64/gym_38.so)
+Setting GYM_USD_PLUG_INFO_PATH to /root/isaacgym/python/isaacgym/_bindings/linux-x86_64/usd/plugInfo.json
+[1;34m[2026-11-30 08:08:40][0m motion=sideflip seeds=[0 1 2] conds=[rsi_randet] max_samples=300000000 num_envs=4096 parallel=2 out=output/rsi_sideflip_randet backup=/workspace/results/rsi_sideflip_randet jobs=3
+[1;34m[2026-11-30 08:08:40][0m start rsi_randet seed0 -> output/rsi_sideflip_randet/rsi_randet/seed0  (follow: tail -f output/rsi_sideflip_randet/rsi_randet/seed0/stdout.log)
+[1;34m[2026-11-30 08:08:45][0m start rsi_randet seed1 -> output/rsi_sideflip_randet/rsi_randet/seed1  (follow: tail -f output/rsi_sideflip_randet/rsi_randet/seed1/stdout.log)
+[1;34m[2026-11-30 09:33:55][0m done  rsi_randet seed0 in 85 min
+[1;34m[2026-11-30 09:35:50][0m done  rsi_randet seed1 in 87 min
+[1;34m[2026-11-30 09:35:55][0m start rsi_randet seed2 -> output/rsi_sideflip_randet/rsi_randet/seed2  (follow: tail -f output/rsi_sideflip_randet/rsi_randet/seed2/stdout.log)
+[1;34m[2026-11-30 10:49:56][0m done  rsi_randet seed2 in 74 min
+[1;34m[2026-11-30 10:49:58][0m all runs finished.
+Copy results to your laptop, e.g.:
+  scp -r -P <port> -i ~/.ssh/id_ed25519_runpod root@<ip>:/root/mva_robotics_project/output/rsi_sideflip_randet ./output/
+Then: python scripts/plot_rsi_results.py --root output/rsi_sideflip_randet --motion sideflip
+[2026-11-30 10:49:58] exit=0
+[2026-11-30 10:49:58] ALL DONE RSI

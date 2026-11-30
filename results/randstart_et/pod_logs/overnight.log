@@ -1,0 +1,91 @@
+[2026-11-29 21:38:14] STEP 1: spinkick FRSI re-evaluation (random start, ET on)
+[21:39:59] frsi seed0 iter=0  norm_return=0.011936740080515543  ep_len=9.835951805114746  episodes=5413
+[21:41:42] frsi seed0 iter=100  norm_return=0.030724884668986003  ep_len=17.55560874938965  episodes=4244
+[21:43:23] frsi seed0 iter=200  norm_return=0.05993782043457031  ep_len=31.56749725341797  episodes=6786
+[21:45:05] frsi seed0 iter=300  norm_return=0.15897569020589192  ep_len=83.29234313964844  episodes=11252
+[21:47:11] frsi seed0 iter=400  norm_return=0.5924803670247396  ep_len=282.1519470214844  episodes=4108
+[21:49:10] frsi seed0 iter=500  norm_return=0.6469591267903646  ep_len=287.4615783691406  episodes=4099
+[21:51:05] frsi seed0 iter=600  norm_return=0.6816496276855468  ep_len=289.7338562011719  episodes=4099
+[21:53:06] frsi seed0 iter=700  norm_return=0.7432483927408854  ep_len=289.8487243652344  episodes=4099
+[21:55:04] frsi seed0 iter=800  norm_return=0.7814532470703125  ep_len=290.9450988769531  episodes=4098
+[21:57:02] frsi seed0 iter=900  norm_return=0.8143426005045573  ep_len=291.994140625  episodes=4098
+[21:58:51] frsi seed0 iter=1000  norm_return=0.8387088012695313  ep_len=295.3486328125  episodes=4096
+[22:00:30] frsi seed0 iter=1100  norm_return=0.8580863444010417  ep_len=298.206787109375  episodes=4096
+[22:02:33] frsi seed0 iter=1200  norm_return=0.8712452189127604  ep_len=299.30908203125  episodes=4096
+[22:04:28] frsi seed0 iter=1300  norm_return=0.8809563191731771  ep_len=299.7947082519531  episodes=4096
+[22:05:47] frsi seed0 iter=1400  norm_return=0.8881601969401042  ep_len=300.0  episodes=4096
+[22:07:08] frsi seed0 iter=1500  norm_return=0.8919258626302083  ep_len=300.0  episodes=4096
+[22:08:24] frsi seed0 iter=1600  norm_return=0.8952716064453125  ep_len=300.0  episodes=4096
+[22:09:43] frsi seed0 iter=1700  norm_return=0.8999885050455729  ep_len=300.0  episodes=4096
+[22:11:02] frsi seed0 iter=1800  norm_return=0.903143310546875  ep_len=300.0  episodes=4096
+[22:12:20] frsi seed0 iter=1900  norm_return=0.9057267252604166  ep_len=300.0  episodes=4096
+[22:13:38] frsi seed0 iter=2000  norm_return=0.9094281005859375  ep_len=300.0  episodes=4096
+[22:15:21] frsi seed0 iter=2100  norm_return=0.9104347737630208  ep_len=299.86328125  episodes=4096
+[22:16:38] frsi seed0 iter=2200  norm_return=0.9125335693359375  ep_len=300.0  episodes=4096
+[22:17:58] frsi seed0 iter=2288  norm_return=0.914154052734375  ep_len=300.0  episodes=4096
+[22:19:38] frsi seed1 iter=0  norm_return=0.011387268702189127  ep_len=9.457840919494629  episodes=6013
+[22:21:17] frsi seed1 iter=100  norm_return=0.030760329564412436  ep_len=17.54688835144043  episodes=4191
+[22:22:56] frsi seed1 iter=200  norm_return=0.06210974375406901  ep_len=32.35765075683594  episodes=8735
+[22:24:46] frsi seed1 iter=300  norm_return=0.14968358357747397  ep_len=79.01591491699219  episodes=11343
+[22:26:47] frsi seed1 iter=400  norm_return=0.5805963643391927  ep_len=275.7295227050781  episodes=4126
+[22:28:43] frsi seed1 iter=500  norm_return=0.6471664937337239  ep_len=284.3966064453125  episodes=4115
+[22:30:33] frsi seed1 iter=600  norm_return=0.719942881266276  ep_len=288.3380432128906  episodes=4106
+[22:32:28] frsi seed1 iter=700  norm_return=0.7668260192871094  ep_len=289.3277893066406  episodes=4103
+[22:34:27] frsi seed1 iter=800  norm_return=0.8000364685058594  ep_len=291.74615478515625  episodes=4101
+[22:36:25] frsi seed1 iter=900  norm_return=0.8272047424316407  ep_len=294.1977233886719  episodes=4097
+[22:38:23] frsi seed1 iter=1000  norm_return=0.8544529215494792  ep_len=299.182373046875  episodes=4096
+[22:40:11] frsi seed1 iter=1100  norm_return=0.8687428792317708  ep_len=299.7986145019531  episodes=4096
+[22:41:35] frsi seed1 iter=1200  norm_return=0.8788182576497395  ep_len=300.0  episodes=4096
+[22:42:51] frsi seed1 iter=1300  norm_return=0.8870064290364583  ep_len=300.0  episodes=4096
+[22:44:07] frsi seed1 iter=1400  norm_return=0.8939404296875  ep_len=300.0  episodes=4096
+[22:45:23] frsi seed1 iter=1500  norm_return=0.8989796956380208  ep_len=300.0  episodes=4096
+[22:46:39] frsi seed1 iter=1600  norm_return=0.9021487426757813  ep_len=300.0  episodes=4096
+[22:47:55] frsi seed1 iter=1700  norm_return=0.9067960611979167  ep_len=300.0  episodes=4096
+[22:49:14] frsi seed1 iter=1800  norm_return=0.9092831420898437  ep_len=300.0  episodes=4096
+[22:50:32] frsi seed1 iter=1900  norm_return=0.911728515625  ep_len=300.0  episodes=4096
+[22:51:49] frsi seed1 iter=2000  norm_return=0.9144368489583333  ep_len=300.0  episodes=4096
+[22:53:07] frsi seed1 iter=2100  norm_return=0.9165812174479167  ep_len=300.0  episodes=4096
+[22:54:27] frsi seed1 iter=2200  norm_return=0.9193492635091146  ep_len=300.0  episodes=4096
+[22:55:44] frsi seed1 iter=2288  norm_return=0.9203916422526042  ep_len=300.0  episodes=4096
+[22:57:25] frsi seed2 iter=0  norm_return=0.011646884282430013  ep_len=9.635347366333008  episodes=5822
+[22:59:01] frsi seed2 iter=100  norm_return=0.029306567509969076  ep_len=16.482139587402344  episodes=4422
+[23:00:43] frsi seed2 iter=200  norm_return=0.060774256388346354  ep_len=31.6416072845459  episodes=8683
+[23:02:29] frsi seed2 iter=300  norm_return=0.1309964116414388  ep_len=68.27519226074219  episodes=9903
+[23:04:24] frsi seed2 iter=400  norm_return=0.5663752746582031  ep_len=275.9686584472656  episodes=4118
+[23:06:22] frsi seed2 iter=500  norm_return=0.6174559020996093  ep_len=282.3589172363281  episodes=4107
+[23:08:19] frsi seed2 iter=600  norm_return=0.7046656290690104  ep_len=287.4597473144531  episodes=4100
+[23:10:03] frsi seed2 iter=700  norm_return=0.7546517435709635  ep_len=287.5249938964844  episodes=4101
+[23:12:06] frsi seed2 iter=800  norm_return=0.778037109375  ep_len=288.4626770019531  episodes=4098
+[23:14:04] frsi seed2 iter=900  norm_return=0.8095762634277344  ep_len=290.1227111816406  episodes=4099
+[23:16:00] frsi seed2 iter=1000  norm_return=0.8354055786132812  ep_len=293.4718017578125  episodes=4097
+[23:17:52] frsi seed2 iter=1100  norm_return=0.8580647786458333  ep_len=297.924560546875  episodes=4096
+[23:19:37] frsi seed2 iter=1200  norm_return=0.8718757120768229  ep_len=299.12939453125  episodes=4096
+[23:21:15] frsi seed2 iter=1300  norm_return=0.8815596516927083  ep_len=299.86669921875  episodes=4096
+[23:22:29] frsi seed2 iter=1400  norm_return=0.8865426635742187  ep_len=300.0  episodes=4096
+[23:23:27] frsi seed2 iter=1500  norm_return=0.8913466389973959  ep_len=300.0  episodes=4096
+[23:24:23] frsi seed2 iter=1600  norm_return=0.8953597005208334  ep_len=300.0  episodes=4096
+[23:25:22] frsi seed2 iter=1700  norm_return=0.8987945556640625  ep_len=300.0  episodes=4096
+[23:26:20] frsi seed2 iter=1800  norm_return=0.9018942260742188  ep_len=300.0  episodes=4096
+[23:27:16] frsi seed2 iter=1900  norm_return=0.9038609822591146  ep_len=300.0  episodes=4096
+[23:28:13] frsi seed2 iter=2000  norm_return=0.9062627156575521  ep_len=300.0  episodes=4096
+[23:29:10] frsi seed2 iter=2100  norm_return=0.9082676188151042  ep_len=300.0  episodes=4096
+[23:30:07] frsi seed2 iter=2200  norm_return=0.9100760904947917  ep_len=300.0  episodes=4096
+[23:31:04] frsi seed2 iter=2288  norm_return=0.9118400065104166  ep_len=300.0  episodes=4096
+Results: /root/eval/spinkick_frsi_randstart_et.csv
+[2026-11-29 23:31:04] STEP 1 exit=0
+[2026-11-29 23:31:04] STEP 2: sideflip FRSI retraining (test: random start, ET on)
+Importing module 'gym_38' (/root/isaacgym/python/isaacgym/_bindings/linux-x86_64/gym_38.so)
+Setting GYM_USD_PLUG_INFO_PATH to /root/isaacgym/python/isaacgym/_bindings/linux-x86_64/usd/plugInfo.json
+[1;34m[2026-11-29 23:31:07][0m motion=sideflip seeds=[0 1 2] conds=[frsi_randet] max_samples=300000000 num_envs=4096 parallel=2 out=output/rsi_sideflip_randet backup=/workspace/results/rsi_sideflip_randet jobs=3
+[1;34m[2026-11-29 23:31:07][0m start frsi_randet seed0 -> output/rsi_sideflip_randet/frsi_randet/seed0  (follow: tail -f output/rsi_sideflip_randet/frsi_randet/seed0/stdout.log)
+[1;34m[2026-11-29 23:31:12][0m start frsi_randet seed1 -> output/rsi_sideflip_randet/frsi_randet/seed1  (follow: tail -f output/rsi_sideflip_randet/frsi_randet/seed1/stdout.log)
+[1;34m[2026-11-30 00:57:54][0m done  frsi_randet seed0 in 86 min
+[1;34m[2026-11-30 00:58:26][0m done  frsi_randet seed1 in 87 min
+[1;34m[2026-11-30 00:58:28][0m start frsi_randet seed2 -> output/rsi_sideflip_randet/frsi_randet/seed2  (follow: tail -f output/rsi_sideflip_randet/frsi_randet/seed2/stdout.log)
+[1;34m[2026-11-30 02:15:24][0m done  frsi_randet seed2 in 76 min
+[1;34m[2026-11-30 02:15:28][0m all runs finished.
+Copy results to your laptop, e.g.:
+  scp -r -P <port> -i ~/.ssh/id_ed25519_runpod root@<ip>:/root/mva_robotics_project/output/rsi_sideflip_randet ./output/
+Then: python scripts/plot_rsi_results.py --root output/rsi_sideflip_randet --motion sideflip
+[2026-11-30 02:15:28] STEP 2 exit=0
+[2026-11-30 02:15:28] ALL DONE

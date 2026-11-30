@@ -1,0 +1,64 @@
+# Sideflip, failure-prioritized RSI, retrained with the jeremy/mimickit TEST protocol:
+# test episodes start at a random time (uniform) and keep early termination on.
+# Identical to deepmimic_humanoid_sideflip_frsi_env.yaml except test_rand_reset / test_enable_early_termination.
+
+# RSI ablation (sideflip) - failure-prioritized RSI: training start times are drawn from
+# phase bins weighted by their recent early-termination rate (envs/adaptive_rsi.py).
+# Identical to deepmimic_humanoid_sideflip_rsi_env.yaml except for the rsi_* keys below.
+
+env_name: "deepmimic"
+
+char_file: "data/assets/humanoid/humanoid.xml"
+camera_mode: "track"
+
+episode_length: 10.0 # seconds
+global_obs: True
+root_height_obs: True
+pose_termination: True
+pose_termination_dist: 1.0 # m
+enable_phase_obs: False
+enable_tar_obs: True
+num_phase_encoding: 4
+tar_obs_steps: [1, 2, 3]
+rand_reset: True
+rsi_mode: "failure"     # "uniform" = original RSI
+rsi_num_bins: 16        # phase bins over the clip (~2.44 s -> ~0.15 s per bin)
+rsi_lambda: 0.5         # mix: p = (1 - lambda) * uniform + lambda * failure-weighted
+rsi_alpha: 1.0          # sharpness of the failure weighting
+rsi_eps: 0.05           # keeps bins with ~0 failures from vanishing
+rsi_fail_horizon: 0.5   # s; a start "fails" if early termination happens within this time
+rsi_stat_decay: 0.995   # per env step decay of the failure counts (~200 steps memory)
+# Evaluation protocol of the DeepMimic paper ablation (Sec. 10.4): fixed initial
+# state (t = 0) and early termination disabled -> every test episode lasts
+# episode_length, so normalized return = Test_Return / (episode_length * 30 Hz).
+test_rand_reset: True
+test_enable_early_termination: True
+log_tracking_error: True
+
+ref_char_offset: [2.0, 0.0, 0.0] # m
+init_pose: [0, 0, 0.882416, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1.5708, 0, 0, 0, -1.5708, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+
+enable_early_termination: True
+key_bodies: ["head", "right_hand", "left_hand", "right_foot", "left_foot"]
+contact_bodies: ["right_foot", "left_foot"]
+#contact_bodies: ["right_hand", "left_hand", "right_foot", "left_foot"] # cartwheel
+#contact_bodies: [] # roll and crawl
+
+motion_file: "data/motions/humanoid/humanoid_sideflip.pkl"
+
+joint_err_w: [1.0, 0.6, 0.6, 0.4, 0.0, 0.6, 0.4, 0.0, 1.0, 0.6, 0.4, 1.0, 0.6, 0.4]
+ 
+reward_pose_w: 0.5
+reward_vel_w: 0.1
+reward_root_pose_w: 0.15
+reward_root_vel_w: 0.1
+reward_key_pos_w: 0.15
+
+reward_pose_scale: 0.25
+reward_vel_scale: 0.01
+reward_root_pose_scale: 5.0
+reward_root_vel_scale: 1.0
+reward_key_pos_scale: 10.0
+
+engine:
+    base_links: ["pelvis", "torso", "right_clavicle", "left_clavicle"]
