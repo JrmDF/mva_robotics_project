@@ -13,6 +13,11 @@ from util.logger import Logger
 class DeepMimicEnv(char_env.CharEnv):
     def __init__(self, env_config, engine_config, num_envs, device, visualize, record_video=False):
         self._enable_early_termination = env_config["enable_early_termination"]
+        # Early termination used in TEST mode (the periodic test episodes behind Test_Return).
+        # Defaults to the training setting, i.e. the original behaviour.
+        # The DeepMimic paper ablation (Sec. 10.4) evaluates with early termination disabled.
+        self._test_enable_early_termination = env_config.get("test_enable_early_termination",
+                                                             self._enable_early_termination)
         self._num_phase_encoding = env_config.get("num_phase_encoding", 0)
 
         self._pose_termination = env_config.get("pose_termination", False)
@@ -22,7 +27,11 @@ class DeepMimicEnv(char_env.CharEnv):
         self._tar_obs_steps = env_config.get("tar_obs_steps", [1])
         self._tar_obs_steps = torch.tensor(self._tar_obs_steps, device=device, dtype=torch.long)
         self._rand_reset = env_config.get("rand_reset", True)
-        
+        # Reset rule used in TEST mode. Defaults to `rand_reset` (original behaviour).
+        # Set to False to always start test episodes at t = 0 (DeepMimic paper ablation).
+        # The reverse curriculum is only applied in TRAIN mode when this key is set.
+        self._test_rand_reset = env_config.get("test_rand_reset", None)
+
         self._ref_char_offset = torch.tensor(env_config["ref_char_offset"], device=device, dtype=torch.float)
         self._log_tracking_error = env_config.get("log_tracking_error", False)
         
@@ -163,8 +172,14 @@ class DeepMimicEnv(char_env.CharEnv):
             col = np.array([0.5, 0.9, 0.1])
         return col
 
+    def _use_test_reset_rule(self):
+        # True when the current resets should follow the TEST-mode rule (`test_rand_reset`)
+        # instead of the training rule (rand_reset / reverse curriculum).
+        return (self._test_rand_reset is not None) and (self._mode == base_env.EnvMode.TEST)
+
     def _reset_char(self, env_ids):
-        if (self._rc_enable):
+        if (self._rc_enable and not self._use_test_reset_rule()):
+            # test episodes do not advance the curriculum when `test_rand_reset` is set
             self._update_reverse_curriculum(len(env_ids))
 
         self._reset_ref_motion(env_ids)
@@ -295,7 +310,12 @@ class DeepMimicEnv(char_env.CharEnv):
     def _sample_motion_times(self, n):
         motion_ids = self._motion_lib.sample_motions(n)
 
-        if (self._rc_enable):
+        if (self._use_test_reset_rule()):
+            if (self._test_rand_reset):
+                motion_times = self._motion_lib.sample_time(motion_ids)
+            else:
+                motion_times = torch.zeros(n, dtype=torch.float, device=self._device)
+        elif (self._rc_enable):
             motion_times = self._motion_lib.get_time_at_phase(motion_ids, self._rc_phase)
         elif (self._rand_reset):
             motion_times = self._motion_lib.sample_time(motion_ids)
@@ -495,7 +515,12 @@ class DeepMimicEnv(char_env.CharEnv):
         motion_len_term = motion_loop_mode != motion.LoopMode.WRAP.value
 
         track_root = self._track_global_root()
-        
+
+        if (self._mode == base_env.EnvMode.TEST):
+            enable_early_termination = self._test_enable_early_termination
+        else:
+            enable_early_termination = self._enable_early_termination
+
         char_id = self._get_char_id()
         root_rot = self._engine.get_root_rot(char_id)
         body_pos = self._engine.get_body_pos(char_id)
@@ -513,7 +538,7 @@ class DeepMimicEnv(char_env.CharEnv):
                                          pose_termination=self._pose_termination,
                                          pose_termination_dist=self._pose_termination_dist,
                                          global_obs=self._global_obs,
-                                         enable_early_termination=self._enable_early_termination,
+                                         enable_early_termination=enable_early_termination,
                                          motion_times=motion_times,
                                          motion_len=motion_len,
                                          motion_len_term=motion_len_term,
