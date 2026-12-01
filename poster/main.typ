@@ -41,7 +41,7 @@
     text(size: 72pt, weight: "bold", fill: accent)[#poster-title-1],
     image("assets/ENSPS_UPSAY_logo_couleur_2.png", height: 24mm),
   )
-  v(9mm)
+  v(7mm)
 
   // Row 2 — second title line (+ optional subtitle)
   align(center, text(size: 50pt, weight: "bold", fill: ink, hyphenate: false)[#poster-title-2])
@@ -49,7 +49,7 @@
     v(4mm)
     align(center, text(size: 32pt, style: "italic", fill: ink.lighten(20%))[#poster-subtitle])
   }
-  v(12mm)
+  v(9mm)
 
   // Row 3 — authors, each with their email right below
   align(center, grid(
@@ -63,16 +63,16 @@
       text(size: 21pt, fill: muted)[#email],
     )),
   ))
-  v(8mm)
+  v(6mm)
 
   // Row 4 — affiliation
   align(center, text(size: 23pt, fill: muted, tracking: 0.02em)[#affiliation #h(0.6em)|#h(0.6em) #course])
-  v(7mm)
+  v(6mm)
 
   // Divider
   block(width: 100%, height: 3mm, spacing: 0pt, fill: gradient.linear(accent, accent2))
 })
-#v(8mm)
+#v(6mm)
 
 // ---------- Body (to be filled) ----------
 // ======================================================================
@@ -105,12 +105,12 @@
 // ① Method — the four start-state strategies
 // ======================================================================
 // Mini diagram: x = training progress, y = start phase t0 within the clip [0, T].
-#let pw = 100mm
-#let ph = 27mm
+#let pw = 96mm
+#let ph = 15mm
 #let ycoord(p) = (1 - p) * ph   // phase in [0,1] → vertical offset from the top
-#let bar = 3.5mm                // thickness of a single start point
+#let bar = 3mm                // thickness of a single start point
 
-#let start-plot(fill-fn) = box(width: pw + 8mm, height: ph + 8mm, {
+#let start-plot(fill-fn) = box(width: pw + 8mm, height: ph + 6.5mm, {
   place(top + left, dx: 8mm, box(width: pw, height: ph, clip: true, {
     place(top + left, rect(width: pw, height: ph, fill: rgb("#f4f3f8")))
     fill-fn()
@@ -118,10 +118,10 @@
   let ax = 1.2pt + ink.lighten(20%)
   place(top + left, dx: 8mm, line(start: (0pt, 0pt), end: (0pt, ph), stroke: ax))
   place(top + left, dx: 8mm, line(start: (0pt, ph), end: (pw, ph), stroke: ax))
-  set text(size: 16pt, fill: muted)
+  set text(size: 14pt, fill: muted)
   place(top + left, dx: 1mm, dy: -1mm, [$T$])
-  place(top + left, dx: 1mm, dy: ph - 6mm, [$0$])
-  place(top + left, dx: 8mm, dy: ph + 1.5mm, box(width: pw, align(right)[training #sym.arrow.r]))
+  place(top + left, dx: 1mm, dy: ph - 5mm, [$0$])
+  place(top + left, dx: 8mm, dy: ph + 1mm, box(width: pw, align(right)[training #sym.arrow.r]))
 })
 
 #let plot-norsi() = {
@@ -164,14 +164,14 @@
 #let method-card(color, name, fullname, plot, rule, idea) = block(
   width: 100%, spacing: 0pt, {
     set par(justify: false, spacing: 0pt)
-    block(width: 100%, fill: color, inset: (x: 5mm, y: 4mm), radius: (top: 3mm), spacing: 0pt,
-      text(fill: white)[#text(size: 30pt, weight: "bold")[#name] #h(2mm) #text(size: 17pt)[#fullname]])
-    block(width: 100%, inset: (x: 4mm, top: 5mm, bottom: 5mm), spacing: 0pt,
+    block(width: 100%, fill: color, inset: (x: 5mm, y: 2.8mm), radius: (top: 3mm), spacing: 0pt,
+      text(fill: white)[#text(size: 26pt, weight: "bold")[#name] #h(2mm) #text(size: 16pt)[#fullname]])
+    block(width: 100%, inset: (x: 4mm, top: 3.5mm, bottom: 3mm), spacing: 0pt,
       stroke: (x: 1.2pt + color.lighten(60%), bottom: 1.2pt + color.lighten(60%)),
       radius: (bottom: 3mm), {
         align(center, start-plot(plot))
-        v(4mm)
-        align(center, block(height: 12mm, align(horizon, text(size: 23pt)[#rule])))
+        v(1.5mm)
+        align(center, block(height: 10mm, align(horizon, text(size: 21pt)[#rule])))
 
       })
   })
@@ -191,61 +191,116 @@
     else { ((x2, y2), (x2 - h / 2, y2 + h), (x2 + h / 2, y2 + h)) }
   place(top + left, polygon(fill: col, ..tip))
 }
-#let node(x, y, w, h, title, sub, fill: rgb("#f4f3f8"), stroke: none) = place(top + left, dx: x, dy: y,
+#let node(x, y, w, h, title, sub, fill: rgb("#f4f3f8"), stroke: none) = place(top + left, dx: x, dy: y, {
+  set par(justify: false)
   rect(width: w, height: h, radius: 2.5mm, fill: fill, stroke: stroke, inset: 2.5mm,
     align(center + horizon, if sub == none { text(size: 21pt, weight: "bold")[#title] } else {
       stack(spacing: 2.2mm,
         text(size: 21pt, weight: "bold")[#title],
-        text(size: 15pt, fill: ink.lighten(25%))[#sub]) })))
+        text(size: 15pt, fill: ink.lighten(25%))[#sub]) }))
+  })
 #let lab(x, y, body, col: ink.lighten(25%), size: 14pt, al: left) = place(top + left, dx: x, dy: y,
   text(size: size, fill: col, hyphenate: false, body))
 
-#let deepmimic-loop = box(width: 300mm, height: 74mm, {
+// ① DeepMimic as three nested loops: step loop (inside the episode frame),
+// episode start/end (RSI / ET), and the PPO learning loop (dashed, outside).
+#let deepmimic-loop = box(width: 310mm, height: 104mm, {
+  let g = ink.lighten(20%)
+  let seg(p1, p2, col: g, w: 2pt, dash: none) = place(top + left,
+    line(start: p1, end: p2, stroke: (paint: col, thickness: w, dash: dash)))
+  let clab(x1, x2, y, body) = place(top + left, dx: x1, dy: y, box(width: x2 - x1,
+    align(center, text(size: 16pt, fill: g, hyphenate: false, body))))
+  // episode frame
+  place(top + left, dx: 0mm, dy: 30mm, rect(width: 310mm, height: 54mm, radius: 3mm,
+    fill: rgb("#fafafc"), stroke: (paint: ink.lighten(65%), thickness: 1.3pt, dash: "dashed")))
+  place(top + left, dx: 166mm, dy: 31.5mm, box(width: 92mm, align(right,
+    text(size: 15pt, fill: muted, style: "italic")[one episode, step by step])))
   // nodes
-  node(0mm, 0mm, 78mm, 22mm, [Reference motion], [mocap clip])
-  node(222mm, 0mm, 78mm, 22mm, [Tracking reward $r_t$], none)
-  node(0mm, 42mm, 78mm, 22mm, [Policy $pi(a | s, phi)$], [PPO], fill: color.mix((accent, 14%), (white, 86%)))
-  node(110mm, 42mm, 60mm, 22mm, [PD controller], none)
-  node(202mm, 42mm, 98mm, 22mm, [Physics simulation], none)
-  // arrows
-  arr((78mm, 11mm), (222mm, 11mm))
-  lab(118mm, 4mm, [target pose], size: 16pt)
-  arr((39mm, 22mm), (39mm, 42mm), col: c-rsi, w: 3pt)
-  lab(43mm, 26mm, text(fill: c-rsi, weight: "bold")[start state ← RSI], size: 17pt)
-  arr((78mm, 53mm), (110mm, 53mm))
-  arr((170mm, 53mm), (202mm, 53mm))
-  arr((261mm, 42mm), (261mm, 22mm))
-  // feedback loop: simulation -> policy
-  place(top + left, line(start: (251mm, 64mm), end: (251mm, 73mm), stroke: 2pt + ink.lighten(20%)))
-  place(top + left, line(start: (251mm, 73mm), end: (39mm, 73mm), stroke: 2pt + ink.lighten(20%)))
-  arr((39mm, 73mm), (39mm, 64mm))
-  lab(120mm, 66mm, [next state], size: 16pt)
-  lab(256mm, 65mm, text(fill: c-rc, weight: "bold")[fall → end (ET)], size: 16pt)
+  node(0mm, 0mm, 82mm, 20mm, [Reference motion], [mocap clip])
+  node(10mm, 42mm, 74mm, 22mm, [Policy $pi(a | s, phi)$], none, fill: color.mix((accent, 14%), (white, 86%)))
+  node(120mm, 42mm, 76mm, 22mm, [Physics simulation], none)
+  node(232mm, 42mm, 74mm, 22mm, [Tracking reward $r_t$], none)
+  // step loop
+  arr((84mm, 56mm), (120mm, 56mm))
+  clab(84mm, 120mm, 42.5mm, [target \ joint pose])
+  arr((196mm, 56mm), (232mm, 56mm))
+  clab(196mm, 232mm, 42.5mm, [simulated \ state])
+  seg((140mm, 64mm), (140mm, 74mm))
+  seg((140mm, 74mm), (49mm, 74mm))
+  arr((49mm, 74mm), (49mm, 64mm))
+  lab(75mm, 67.5mm, [next state], size: 16.5pt)
+  // reference -> reward (what the pose is compared with)
+  seg((82mm, 10mm), (263mm, 10mm))
+  arr((263mm, 10mm), (263mm, 42mm))
+  lab(146mm, 3.5mm, [reference state at phase $phi$], size: 16.5pt)
+  // episode start: RSI puts the character in the reference pose at t0
+  seg((60mm, 20mm), (60mm, 36mm), col: c-rsi, w: 3pt)
+  seg((60mm, 36mm), (158mm, 36mm), col: c-rsi, w: 3pt)
+  arr((158mm, 36mm), (158mm, 42mm), col: c-rsi, w: 3pt)
+  lab(64mm, 21.5mm, text(fill: c-rsi, weight: "bold")[episode start: reference state at $t_0$ (RSI)], size: 17pt)
+  // episode end: early termination
+  arr((190mm, 64mm), (190mm, 92mm), col: c-rc, w: 3pt)
+  lab(194mm, 86.5mm, text(fill: c-rc, weight: "bold")[fall → episode ends (ET), new $t_0$], size: 17pt)
+  // learning loop: PPO
+  seg((290mm, 64mm), (290mm, 99mm), col: accent, w: 2.2pt, dash: "dashed")
+  seg((290mm, 99mm), (22mm, 99mm), col: accent, w: 2.2pt, dash: "dashed")
+  arr((22mm, 99mm), (22mm, 64mm), col: accent, w: 2.2pt)
+  lab(30mm, 92.5mm, text(fill: accent, weight: "bold")[collected rollouts → PPO update of $pi$], size: 17pt)
 })
 
 #section-title("1", [DeepMimic: imitating motion capture with RL])
 #grid(
   columns: (auto, 1fr),
-  column-gutter: 16mm,
+  column-gutter: 14mm,
   align: (left + horizon, left + horizon),
-  deepmimic-loop,
+  scale(x: 84%, y: 84%, reflow: true, deepmimic-loop),
   {
-    set par(justify: false, spacing: 0pt)
-    let item(n, body) = grid(columns: (12mm, 1fr), column-gutter: 2mm, align: (left + top, left + top),
-      text(size: 34pt, weight: "bold", fill: accent)[#n],
-      text(size: 23pt, hyphenate: false, body))
-    stack(spacing: 7mm,
-      item([1], [DeepMimic trains a physics character with RL to *imitate a mocap clip*.]),
-      item([2], [Dynamic skills have a *hard airborne phase* the policy must reach to learn.]),
-      item([3], [So: *where should a training episode start?*]),
+    set par(justify: true, spacing: 0pt, leading: 0.5em)
+    set text(size: 19.5pt, hyphenate: false)
+    // small round badge pointing to a later section (same look as the section numbers)
+    let sec(n) = box(baseline: 22%, fill: accent, radius: 50%, width: 7.5mm, height: 7.5mm,
+      align(center + horizon, text(size: 14pt, weight: "bold", fill: white)[#n]))
+    let head(x) = text(size: 15pt, weight: "bold", fill: accent, tracking: 0.08em)[#upper(x)]
+    stack(spacing: 6.5mm,
+      stack(spacing: 2.5mm, head[Background],
+        [DeepMimic [1] learns character skills through motion imitation and optional task goals. We study imitation only.]),
+      stack(spacing: 2.5mm, head[Motivation],
+        [An episode ends at the first fall, so always starting at $t = 0$ limits access to difficult motion phases. RSI addresses this by starting from uniformly sampled reference states.]),
+      stack(spacing: 3mm, head[Research questions],
+        {
+          set par(justify: false)
+          grid(
+            columns: (11mm, 1fr, auto),
+            column-gutter: 2mm,
+            row-gutter: 3mm,
+            align: (left + top, left + top, right + top),
+            text(weight: "bold")[Q1], [How does RSI affect learnability, efficiency, and robustness?], sec("3"),
+            text(weight: "bold")[Q2], [Can alternative start rules outperform uniform RSI?], [#sec("4") #h(1mm) #sec("5")],
+          )
+        }),
     )
   },
 )
 #v(4mm)
-#align(center, text(size: 18pt, fill: ink.lighten(30%))[
-  *Setup:* MimicKit [4] · spinkick (1.28 s), sideflip (2.44 s) · PPO, 4096 envs, 300M samples, 3 seeds · RC on Newton
-  #h(0.4em)|#h(0.4em) *Test:* from $t = 0$, no ET, 10 s; return / 300 ∈ [0, 1]
-])
+// Test-protocol badges: the same line style is used in the plots (solid = ①, dashed = ②)
+#let test-badge(n, dashed) = box(grid(columns: (7.5mm, 12mm), column-gutter: 2mm, align: horizon,
+  box(fill: accent, radius: 50%, width: 7.5mm, height: 7.5mm,
+    align(center + horizon, text(size: 14pt, weight: "bold", fill: white)[#n])),
+  line(length: 12mm, stroke: (paint: ink, thickness: 2.5pt, dash: if dashed { "dashed" } else { none }))))
+#block(width: 100%, fill: rgb("#f4f3f8"), radius: 3mm, inset: (x: 7mm, y: 5mm), spacing: 0pt, {
+  set par(justify: false, spacing: 0pt, leading: 0.5em)
+  set text(size: 19pt, fill: ink, hyphenate: false)
+  let lbl(x) = text(size: 17pt, weight: "bold", fill: accent, tracking: 0.08em)[#x]
+  grid(columns: (auto, auto, 1fr), column-gutter: 5mm, row-gutter: 4mm,
+    align: (left + top, left + top, left + top),
+    lbl[TRAIN], [],
+    [MimicKit [4] humanoid · *spinkick* (1.28 s) and *sideflip* (2.44 s) · PPO, 4096 parallel envs, 300M samples, 3 seeds · early termination on for every method, *only the start rule changes* · RC on Newton, others on Isaac Gym],
+    grid.cell(align: left + horizon, lbl[TEST]), grid.cell(align: left + horizon, test-badge("1", false)),
+    grid.cell(align: left + horizon, [*From $t = 0$, no ET, 10 s.* Imitation quality: normalized return = return / 300 ∈ [0, 1]. #text(fill: muted)[Ablation protocol of [1].]]),
+    [], grid.cell(align: left + horizon, test-badge("2", true)),
+    grid.cell(align: left + horizon, [*From a random time, ET on.* Robustness: can the policy pick the motion up anywhere? #text(fill: muted)[Main-result protocol of [1].]]),
+  )
+})
 
 #v(6mm)
 
@@ -303,6 +358,7 @@
 
 #import "@preview/tiaoma:0.3.0": qrcode
 #let code-url = "https://github.com/JrmDF/mva_robotics_project"
+#let video-url = "https://claude.ai/artifact/RMzkuucPM6V2MWsaCyfJdx"
 #let qr-size = 21mm
 #let qr-code(url) = box(width: qr-size, height: qr-size, qrcode(url, width: qr-size))
 #let todo-qr = rect(width: qr-size, height: qr-size, radius: 2mm, fill: rgb("#f4f3f8"),
@@ -324,131 +380,130 @@
 )
 
 // ======================================================================
-// Two columns: ② Method + ③ RSI  |  ④ FRSI + ⑤ RC
+// Helpers for the result sections
+// ======================================================================
+#let frame-strip(stage, rows: ("norsi", "rsi"), show-times: true, width: 100%) = {
+  set par(justify: false, spacing: 0pt)
+  let times = ([1.2 s · flip 1], [3.7 s · flip 2], [4.1 s], [6.3 s · flip 3], [8.5 s · flip 4])
+  let row(key) = range(5).map(j => image("figs/frames_v2/sideflip_" + stage + "_" + key + "_" + str(j) + ".png", width: 100%))
+  let name(k) = if k == "norsi" { [No RSI] } else if k == "rsi" { [RSI] } else { [FRSI] }
+  let col(k) = if k == "norsi" { c-norsi } else if k == "rsi" { c-rsi } else { c-frsi }
+  align(center, box(width: width, grid(
+    columns: (12mm, 1fr, 1fr, 1fr, 1fr, 1fr),
+    column-gutter: 1.2mm, row-gutter: 1.2mm, align: center + horizon,
+    ..if show-times { ([], ..times.map(t => text(size: 14pt, fill: muted)[#t])) },
+    ..rows.map(k => (rotate(-90deg, reflow: true, text(size: 15pt, weight: "bold", fill: col(k))[#name(k)]), ..row(k))).flatten(),
+  )))
+}
+#let cap(body) = text(size: 15pt, fill: muted, hyphenate: false, body)
+
+// ======================================================================
+// ② methods — full width, one row
+// ======================================================================
+#section-title("2", [Four ways to choose where a training episode starts])
+#grid(
+  columns: (1fr, 1fr, 1fr, 1fr),
+  column-gutter: 7mm,
+  method-card(c-norsi, [No RSI], [fixed start], plot-norsi, [$t_0 = 0$], none),
+  method-card(c-rsi, [RSI], [DeepMimic [1]], plot-rsi, [$t_0 tilde cal(U)(0, T)$], none),
+  method-card(c-rc, [RC], [reverse curriculum [2]], plot-rc, [$t_0 = k/N T, quad k: N-1 -> 0$], none),
+  method-card(c-frsi, [FRSI], [failure-prioritized [3]], plot-frsi,
+    text(size: 17pt)[$P(k) = 1/2 dot 1/K + 1/2 dot w_k$, #text(size: 14pt)[$w_k prop$ fall rate]], none),
+)
+#v(-4mm)
+
+// ======================================================================
+// Two columns:  ③ RSI  |  ④ FRSI + ⑤ RC
 // ======================================================================
 #grid(
   columns: (1fr, 1fr),
   column-gutter: 16mm,
   [
-    #section-title("2", [Four ways to choose the start])
-    #grid(
-      columns: (1fr, 1fr),
-      column-gutter: 6mm,
-      row-gutter: 6mm,
-      method-card(c-norsi, [No RSI], [fixed start], plot-norsi,
-        [$t_0 = 0$], none),
-      method-card(c-rsi, [RSI], [DeepMimic [1]], plot-rsi,
-        [$t_0 tilde cal(U)(0, T)$], none),
-      method-card(c-rc, [RC], [reverse curriculum [2]], plot-rc,
-        [$t_0 = k/N T, quad k: N-1 -> 0$], none),
-      method-card(c-frsi, [FRSI], [failure-prioritized [3]], plot-frsi,
-        text(size: 19pt)[$P(k) = 1/2 dot 1/K + 1/2 dot w_k$ \ #text(size: 16pt)[$w_k prop$ recent fall rate of phase bin $k$]], none),
-    )
-    #v(6mm)
+    #set block(spacing: 4.5mm)
     #section-title("3", [RSI: learned, or just learned faster?])
-    // --- step A: what the paper reports ---
-    #step-label([A], [DeepMimic: RSI is needed to learn dynamic skills])
+    #step-label([A], [Deepmimic: RSI is needed for dynamic skills])
+    #block(width: 100%, inset: (left: 5mm, y: 1mm), stroke: (left: 3pt + c-rsi),
+      text(size: 17pt, style: "italic", fill: ink.lighten(15%), hyphenate: false)[
+        "RSI also appears vital for more dynamic skills that have significant flight phases …
+        without RSI, the character often fails to reproduce the desired behaviours." [1]])
+    #frame-strip("66M", width: 76%)
+    #cap[Ours, sideflip after *66M* (seed 0, test ①): No RSI falls on the 2nd flip, RSI on the 3rd. After *300M* No RSI lands all 4 flips (3/3 seeds; see videos).]
+    #step-label([B], [Ours: RSI learns faster, and is robust to the start])
+    #image("figs/rsi_two_tests.svg", width: 100%)
     #v(3mm)
-    #block(width: 100%, inset: (left: 5mm, y: 1mm), spacing: 0pt, stroke: (left: 3pt + c-rsi), {
-      set par(justify: false, spacing: 0pt)
-      text(size: 18pt, style: "italic", fill: ink.lighten(15%), hyphenate: false)[
-        "RSI also appears vital for more dynamic skills that have significant flight phases
-        … without RSI, the character often fails to reproduce the desired behaviours."]
-      h(2mm)
-    })
-    #v(4mm)
+    #section-title("6", [Results at a glance])
     #{
       set par(justify: false, spacing: 0pt)
-      let times = ([1.2 s \ flip 1], [3.7 s \ flip 2], [4.1 s], [6.3 s \ flip 3], [8.5 s \ flip 4])
-      let row(key) = range(5).map(j => image("figs/frames/sideflip66M_" + key + "_" + str(j) + ".png", width: 100%))
-      align(center, box(width: 80%, grid(
-        columns: (14mm, 1fr, 1fr, 1fr, 1fr, 1fr),
-        column-gutter: 1.5mm,
-        row-gutter: 1.5mm,
-        align: center + horizon,
-        [], ..times.map(t => text(size: 15pt, fill: muted)[#t]),
-        rotate(-90deg, reflow: true, text(size: 18pt, weight: "bold", fill: c-norsi)[No RSI]), ..row("norsi"),
-        rotate(-90deg, reflow: true, text(size: 18pt, weight: "bold", fill: c-rsi)[RSI]), ..row("rsi"),
-      )))
-      v(2mm)
-      text(size: 15pt, fill: muted)[Ours, sideflip after 66M samples (seed 0, test from $t = 0$): No RSI falls on the 2nd flip; RSI on the 3rd.]
-    }
-    // --- step B: what we add ---
-    #stack(spacing: 3mm,
-      step-label([B], [Ours: with more samples, No RSI catches up]),
-      image("figs/rsi_speed.svg", width: 100%))
-    #v(3mm)
-    #{
-      set par(justify: false, spacing: 0pt)
-      set text(size: 18pt, hyphenate: false)
-      stack(spacing: 3mm,
-        [#text(fill: c-rsi, weight: "bold")[✓ Caught up:] body position error at 300M is the same (0.032 vs 0.028 m spinkick, 0.054 vs 0.050 m sideflip).],
-        [#text(fill: accent, weight: "bold")[✗ But fragile:] tested from random starts, No RSI's sideflip return drops to 0.44 (RSI: 0.78).],
+      set text(size: 15pt, hyphenate: false)
+      let hl = color.mix((accent, 10%), (white, 90%))
+      let best(x) = table.cell(fill: hl, text(weight: "bold")[#x])
+      let h(x) = text(size: 12.5pt, weight: "bold", fill: ink.lighten(20%))[#x]
+      let sm(x) = text(size: 11.5pt, fill: muted)[#x]
+      let m(name, c) = text(size: 15pt, weight: "bold", fill: c)[#name]
+      table(
+        columns: (auto,) + (1fr,) * 12,
+        align: (left + horizon,) + (center + horizon,) * 12,
+        inset: (x: 0.8mm, y: 2mm),
+        stroke: none,
+        table.hline(stroke: 1.2pt + ink.lighten(40%)),
+        [], table.cell(colspan: 2, h[samples to 0.6 [M]]), table.cell(colspan: 2, h[return \@66M ①]),
+        table.cell(colspan: 2, h[final return ①]), table.cell(colspan: 2, h[final return ②]),
+        table.cell(colspan: 2, h[error \@66M [m]]), table.cell(colspan: 2, h[error \@300M [m]]),
+        [], ..((sm[spin], sm[side]) * 6).flatten(),
+        table.hline(stroke: 0.8pt + ink.lighten(70%)),
+        m([No RSI], c-norsi), [74], [114], [0.60], [0.51], [0.89], [0.83], [0.79], best[0.44], [0.13], [0.44], [.032], [.054],
+        m([RSI], c-rsi), best[53], [70], best[0.68], [0.61], best[0.91], best[0.84], best[0.91], [0.78], best[0.09], [0.26], best[.028], best[.050],
+        m([FRSI], c-frsi), best[53], best[66], best[0.68], best[0.71], best[0.91], [0.83], best[0.91], best[0.79], best[0.09], best[0.13], [.029], [.054],
+        m([RC\*], c-rc), [92], [136], [0.39], [0.47], [0.87], [0.82], [—], [—], [0.57], [0.48], [.036], [.056],
+        table.hline(stroke: 1.2pt + ink.lighten(40%)),
       )
+      v(1.5mm)
+      text(size: 12.5pt, fill: muted)[Mean of 3 seeds. Highlighted: best per column; No RSI's 0.44 is the robustness drop. Error = body position error. \*RC on Newton (others Isaac Gym); re-training one config shifts returns by up to 0.04, so compare speeds, not final digits; no test-② run for RC.]
     }
   ],
   [
-    #set block(spacing: 5mm)
-    #set par(spacing: 5mm)
+    #set block(spacing: 4.5mm)
     #section-title("4", [FRSI: right phases, little gain])
-    #stack(spacing: 3mm,
-      step-label([A], [FRSI targets the right phases]),
-      image("figs/frsi_where.svg", width: 100%))
-    #stack(spacing: 3mm,
-      step-label([B], [Small early gain on sideflip, none on spinkick]),
-      image("figs/frsi_curves.svg", width: 100%))
-    #{
-      set par(justify: false, spacing: 0pt)
-      step-label([C], [Snapshot at 66M (sideflip)])
-      v(4mm)
-      grid(
-        columns: (auto, 1fr, auto, auto, auto),
-        column-gutter: 4mm,
-        row-gutter: 3mm,
-        align: horizon,
-        [], text(size: 15pt, fill: muted)[flips before the first fall (of 4)], [], text(size: 15pt, fill: muted)[per seed],
-        text(size: 15pt, fill: muted)[body error],
-        ..flip-bar([No RSI], c-norsi, 1.0, [1 · 1 · 1]), text(size: 21pt, weight: "bold")[0.44 m],
-        ..flip-bar([RSI], c-rsi, 2.3, [2 · 4 · 1]), text(size: 21pt, weight: "bold")[0.26 m],
-        ..flip-bar([FRSI], c-frsi, 3.3, [4 · 3 · 3]), text(size: 21pt, weight: "bold")[0.13 m],
-        ..flip-bar([RC], c-rc, 3.3, [4 · 3 · 3]), text(size: 21pt, weight: "bold")[0.13 m],
-      )
-    }
-    #v(4mm)
-    // ⑤ Reverse curriculum — reserved for Jérémy
-    #section-title("5", [Reverse curriculum (RC)])
-    #stack(spacing: 3mm,
-      step-label([A], [Slower gain]),
-      image("figs/rc_curves.svg", width: 100%))
-    #stack(spacing: 3mm,
-      step-label([B], [RC spends too much time on non-rewarding stages]),
-      image("figs/rc_return_vs_stage.svg", width: 100%))
+    #step-label([A], [FRSI over-samples the phases where the policy falls])
+    #align(center, image("figs/frsi_where.svg", width: 94%))
+    #step-label([B], [Why little gain: falls vanish long before the motion is learned])
+    #align(center, image("figs/fall_signal.svg", width: 94%))
+    #v(2mm)
+    #section-title("5", [RC: a schedule that stalls])
+    #step-label([A], [Return jumps when the start moves back #text(size: 16pt, weight: "regular", fill: muted)[(RC: Newton · RSI: Isaac Gym)]])
+    #image("figs/rc_combined.svg", width: 100%)
+    #cap[Top: test ① return. Bottom: RC start of each seed. The start moves back after every 100 × 4096 *finished* episodes, so it nearly stops once episodes last the full 10 s. Backflip (no RSI run to compare): reaches $t_0 = 0$ at 79–92M.]
   ],
 )
-
-#v(5mm)
+#v(7mm)
 
 // ======================================================================
-// Takeaways — full width
+// Takeaways + QR + references — full width
 // ======================================================================
-#block(width: 100%, breakable: false, fill: color.mix((accent, 8%), (white, 92%)), radius: 3mm, inset: 7mm, spacing: 0pt, {
+#block(width: 100%, breakable: false, fill: color.mix((accent, 8%), (white, 92%)), radius: 3mm, inset: 6mm, spacing: 0pt, {
   set par(justify: false, spacing: 0pt)
   grid(
-    columns: (auto, 1fr, 1fr, 1fr),
-    column-gutter: 10mm,
-    align: (left + top, left + top, left + top, left + top),
-    text(size: 30pt, weight: "bold", fill: accent)[Take- \ aways],
+    columns: (auto, 1fr, 1fr, 1fr, 1fr, auto),
+    column-gutter: 7mm,
+    align: (left + top,) * 6,
+    text(size: 28pt, weight: "bold", fill: accent)[Take- \ aways],
     ..(
-      [*RSI makes learning faster, not just possible:* 29–38% fewer samples; with enough samples No RSI catches up from $t = 0$, but stays fragile from other starts.],
-      [*Falls are too coarse a signal for prioritizing:* FRSI targets the right phases, but reverts to uniform once falls vanish (spinkick, ≈30M); only a small early gain on the sideflip, same final return.],
-      text(fill: muted)[_RC conclusion — to be added by Jérémy_],
-    ).enumerate().map(((i, t)) => grid(columns: (10mm, 1fr), column-gutter: 1mm,
-      text(size: 26pt, weight: "bold", fill: accent)[#(i + 1)],
-      text(size: 19pt, hyphenate: false, t))),
+      [*RSI speeds learning up* (29–38% fewer samples). With enough samples No RSI catches up from $t = 0$: same return, same body error.],
+      [*…but only from $t = 0$.* Started at a random time, No RSI's sideflip return drops to 0.44 (RSI 0.78). The ablation test hides this.],
+      [*Falls are too coarse a signal.* FRSI finds the hard phases and helps early on the sideflip, but reverts to uniform once falls vanish.],
+      [*A fixed schedule stalls.* RC needs 1.7–1.9× more samples; it advances per finished episode, so it slows as the policy improves.],
+    ).enumerate().map(((i, t)) => grid(columns: (8mm, 1fr), column-gutter: 1mm,
+      text(size: 24pt, weight: "bold", fill: accent)[#(i + 1)],
+      text(size: 17.5pt, hyphenate: false, t))),
+    grid(columns: (auto, auto), column-gutter: 3mm, row-gutter: 3mm, align: horizon,
+      qr-code(code-url), qr-label([Code], [GitHub]),
+      qr-code(video-url), qr-label([Videos], [all rollouts])),
   )
-  v(5mm)
-  text(size: 16pt, fill: ink.lighten(15%))[*Limitations & next steps:* two motions, 3 seeds, evaluation every 13M samples. Next: prioritize by tracking error instead of falls; add the backflip.]
+    v(2.5mm)
+  {
+    set par(justify: true, leading: 0.45em)
+    set text(size: 12.5pt, fill: ink.lighten(25%))
+    [*References* #h(2mm)]
+    references.enumerate().map(((i, r)) => [[#(i + 1)] #r]).join(h(3mm))
+  }
 })
-
-
-#v(4mm)

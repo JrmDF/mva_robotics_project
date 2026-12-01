@@ -1,0 +1,452 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+\graphicspath{{figures/}}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\emergencystretch=2em
+
+\title{Reference State Initialization for DeepMimic: \\
+       Reproduction on \emph{Spinkick} and \emph{Sideflip} \\
+       and a Failure-Prioritized Extension}
+\author{MVA Robotics project --- progress report (branch \code{jiahua/mimickit})}
+\date{November 23, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We reproduce the reference state initialization (RSI) ablation of DeepMimic
+\cite{peng2018deepmimic} on two motions, \emph{spinkick} and \emph{sideflip}, with
+MimicKit \cite{mimickit} and Isaac Gym (PPO, 300M samples per run, 3 seeds per
+condition, the paper's evaluation protocol). With our training budget, RSI barely
+changes the \emph{final} return on either motion (spinkick: 0.913 vs.\ 0.892,
+sideflip: 0.842 vs.\ 0.831). This matches the paper for spinkick but not for sideflip,
+where the paper reports a large gap (0.823 vs.\ 0.717). However, RSI strongly speeds
+up learning: without it, 29\% (spinkick) and 38\% (sideflip) more samples are needed
+to reach a normalized return of 0.6. Early in training, all no-RSI policies fall
+during the test episode, while most RSI policies stay upright.
+As an extension, we implement \emph{failure-prioritized RSI} (FRSI), which starts more
+training episodes in the phases of the motion where the policy currently falls. On
+spinkick, falls disappear after $\sim$30M samples, so FRSI quickly reverts to uniform
+sampling and performs identically to uniform RSI. On sideflip, the failure signal
+persists in the middle of the flip, and FRSI keeps over-sampling it for the whole run. This helps early: at 66M
+samples FRSI reaches 0.71 vs.\ 0.60 for uniform RSI, with half the tracking error,
+and in the test videos its policies complete 3.3 of 4 flips on average vs.\ 2.3. The
+advantage then reverses slightly in mid-training (reaching 0.8 takes 197M vs.\ 162M
+samples), and all methods end at the same return. Failure-based prioritization thus
+helps on hard motions, but only while the hard phases are still being learned.
+\end{abstract}
+
+\section{Setup}
+
+\paragraph{Task.} A simulated humanoid (34-DoF MimicKit humanoid, PD position
+control at 30\,Hz, simulation at 120\,Hz) is trained to imitate a looped reference
+clip: \emph{spinkick} (1.28\,s) or \emph{sideflip} (2.44\,s; run-up, airborne flip
+and landing). Both motions appear in Table~5 of the paper. Spinkick is the motion
+where the paper finds RSI matters least, and sideflip the one where it matters most.
+(Backflip is studied separately in the project.) The per-step imitation reward is the
+DeepMimic reward (weighted joint pose, joint velocity, root pose/velocity and key-body
+position terms), which lies in $[0,1]$. Training episodes last at most 10\,s and are
+cut short by \emph{early termination} (ET) when the pose deviates from the
+reference by more than 1\,m (\code{pose\_termination}).
+
+\paragraph{Conditions.} All three conditions use identical networks, PPO
+hyper-parameters and rewards; they only differ in how the start time $t_0$ of a
+\emph{training} episode is chosen within the clip:
+\begin{itemize}
+  \item \textbf{No RSI}: $t_0 = 0$ always (column ``ET'' of Table 5 in the paper).
+  \item \textbf{Uniform RSI}: $t_0 \sim \mathcal{U}(0, T)$ (column ``RSI + ET'').
+  \item \textbf{Failure-prioritized RSI (FRSI)}: our extension, Section~\ref{sec:frsi}.
+\end{itemize}
+
+\paragraph{Training.} PPO from MimicKit's default DeepMimic configuration: actor and
+critic MLPs with 2 hidden layers of 1024 units, fixed action std 0.05, SGD with
+learning rate $10^{-4}$, $\gamma = 0.99$, TD($\lambda$) with $\lambda = 0.95$, clip
+ratio 0.2. We use 4096 parallel environments and 32 steps per iteration, i.e.\
+131k samples per iteration, and train for $3 \times 10^8$ samples (2289 iterations).
+Each condition is run with seeds 0, 1 and 2, giving $2 \times 3 \times 3 = 18$ runs in
+total. Runs were done on single RTX 4090 GPUs (RunPod), two runs sharing the GPU at a
+time, 70--75\,min per run.
+
+\paragraph{Evaluation protocol.} We follow the ablation protocol of the paper
+(Sec.~10.4): test episodes always start at $t = 0$ and early termination is
+disabled, so every test episode lasts the full 10\,s (300 control steps) and a fallen
+character stays on the ground. We report
+the \emph{normalized return} $= \text{Test Return} / 300 \in [0,1]$, averaged over
+32 test episodes. A test evaluation is logged every 100 iterations
+($\approx$13.1M samples); this is the resolution of all ``samples to threshold''
+numbers below. Final values are the mean of the last 5 evaluations of each run,
+then mean $\pm$ standard deviation over the 3 seeds.
+
+\section{Failure-prioritized RSI}
+\label{sec:frsi}
+
+\paragraph{Motivation.} Uniform RSI spends the same number of episodes on every
+phase of the motion, although some phases (e.g.\ the take-off of a flip) are much
+harder than others (standing). The idea is to start more episodes in phases where
+the policy currently fails, similarly to prioritized experience replay or automatic
+curricula.
+
+\paragraph{Method.} The clip is split into $K = 16$ phase bins (0.08\,s each for
+spinkick, 0.15\,s for sideflip).
+For every bin $k$ we keep exponentially decayed counts $n_k$ (episodes that started in
+bin $k$) and $f_k$ (of those, episodes that hit early termination within a horizon
+$H = 0.5$\,s of the start). Only falls within $H$ are counted, so that a failure is
+attributed to the phase where the episode started rather than to wherever the
+character finally hits the ground. With a Beta(1,1) prior,
+\begin{equation}
+  \hat{p}^{\,\text{fail}}_k = \frac{f_k + 1}{n_k + 2}, \qquad
+  w_k = \frac{(\hat{p}^{\,\text{fail}}_k + \epsilon)^{\alpha}}
+             {\sum_j (\hat{p}^{\,\text{fail}}_j + \epsilon)^{\alpha}}, \qquad
+  P(k) = \frac{1-\lambda}{K} + \lambda\, w_k .
+\end{equation}
+A start bin is drawn from $P$, then $t_0$ is drawn uniformly inside the bin. The
+mixture with the uniform distribution guarantees that every phase keeps at least
+$(1-\lambda)/K$ of the probability mass; $\lambda = 0$ recovers uniform RSI exactly.
+We use $\lambda = 0.5$, $\alpha = 1$, $\epsilon = 0.05$ and a decay of $0.995$ per
+environment step (a memory of $\approx$200 steps), for both motions. With
+$\lambda = 0.5$ no bin is ever sampled less than $0.5\times$ as often as under uniform
+RSI. Only the training start distribution changes; evaluation is unchanged.
+
+\paragraph{Implementation.} \code{mimickit/envs/adaptive\_rsi.py} contains a
+simulator-independent sampler (class \code{FailureRSISampler}). It is wired into
+\code{mimickit/envs/deepmimic\_env.py} via a new option \code{rsi\_mode: "failure"}.
+Statistics are only updated in training mode, and episodes running when the env
+switches to test mode are not counted. The per-bin failure rates and sampling
+probabilities are logged as \code{Rsi\_Fail\_XX} / \code{Rsi\_Prob\_XX}. The code is
+covered by unit tests (\code{tests/test\_adaptive\_rsi.py},
+\code{tests/test\_deepmimic\_env\_rsi.py}).
+
+\section{Results}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{rsi_spinkick.pdf}\\[2pt]
+  \includegraphics[width=\linewidth]{rsi_sideflip.pdf}
+  \caption{Learning curves, spinkick (top) and sideflip (bottom), 3 seeds per
+  condition (mean $\pm$ std shaded). From left to right: normalized test return
+  (dashed lines: paper Table 5), test return, test episode length (always 300
+  because ET is disabled at test time), body position tracking error, training
+  return. Green: FRSI, blue: uniform RSI, red: no RSI.}
+  \label{fig:curves}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Final performance (mean $\pm$ std over 3 seeds, 300M samples) and the
+  values reported in Table 5 of the DeepMimic paper.}
+  \label{tab:final}
+  \begin{tabular}{llccc}
+    \toprule
+    Motion & Condition & Normalized return & Paper (Table 5) & Body pos.\ error [m] \\
+    \midrule
+    \multirow{3}{*}{Spinkick}
+      & No RSI      & $0.892 \pm 0.002$ & 0.858 & $0.032 \pm 0.000$ \\
+      & Uniform RSI & $0.913 \pm 0.001$ & 0.848 & $0.028 \pm 0.001$ \\
+      & FRSI (ours) & $0.910 \pm 0.004$ & ---   & $0.029 \pm 0.001$ \\
+    \midrule
+    \multirow{3}{*}{Sideflip}
+      & No RSI      & $0.831 \pm 0.014$ & 0.717 & $0.054 \pm 0.007$ \\
+      & Uniform RSI & $0.842 \pm 0.006$ & 0.823 & $0.050 \pm 0.001$ \\
+      & FRSI (ours) & $0.832 \pm 0.013$ & ---   & $0.054 \pm 0.004$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Learning speed. Left: samples (millions) needed to first reach a
+  normalized test return threshold (resolution $\approx$13.1M; mean $\pm$ std over
+  seeds). Right: normalized return at fixed sample budgets (mean over 3 seeds).
+  $^\dagger$On sideflip only 1--2 of 3 runs per condition reach 0.85, so this column
+  is omitted.}
+  \label{tab:speed}
+  \setlength{\tabcolsep}{3.8pt}
+  \begin{tabular}{llccc@{\hspace{1.5em}}ccccc}
+    \toprule
+    & & \multicolumn{3}{c}{Samples to reach [M]} & \multicolumn{5}{c}{Normalized return at} \\
+    \cmidrule(lr){3-5}\cmidrule(lr){6-10}
+    Motion & Condition & 0.6 & 0.8 & 0.85 & 26M & 53M & 66M & 105M & 157M \\
+    \midrule
+    \multirow{3}{*}{Spinkick}
+      & No RSI      & $74.4 \pm 6.2$ & $126.8 \pm 6.2$ & $166.2 \pm 6.2$ & 0.28 & 0.40 & 0.60 & 0.76 & 0.85 \\
+      & Uniform RSI & $52.6 \pm 0.0$ & $100.6 \pm 6.2$ & $131.2 \pm 0.0$ & 0.39 & 0.63 & 0.68 & 0.82 & 0.88 \\
+      & FRSI (ours) & $52.6 \pm 0.0$ & $105.0 \pm 0.0$ & $131.2 \pm 0.0$ & 0.39 & 0.63 & 0.67 & 0.81 & 0.88 \\
+    \midrule
+    \multirow{3}{*}{Sideflip}
+      & No RSI      & $113.7 \pm 6.2$ & $209.8 \pm 28.3$ & $^\dagger$ & 0.35 & 0.46 & 0.51 & 0.58 & 0.76 \\
+      & Uniform RSI & $70.0 \pm 6.2$  & $161.8 \pm 6.2$  & $^\dagger$ & 0.46 & 0.53 & 0.60 & 0.76 & 0.80 \\
+      & FRSI (ours) & $65.7 \pm 0.0$  & $196.7 \pm 32.1$ & $^\dagger$ & 0.45 & 0.54 & \textbf{0.71} & 0.76 & 0.78 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Reproduction: no RSI vs.\ uniform RSI}
+
+\paragraph{Final performance.} On \emph{spinkick}, the paper finds that RSI makes
+little difference to the final result (0.848 with RSI vs.\ 0.858 without). We find
+the same: both conditions converge to a good imitation and differ by only 0.02
+(Table~\ref{tab:final}); the final policies are visually almost identical. On
+\emph{sideflip}, the paper reports a large gap (0.823 vs.\ 0.717). We reproduce the
+RSI result (0.842) but \emph{not} the no-RSI one: after 300M samples our no-RSI
+policies also reach 0.831. Without RSI, sideflip is learned much later, but it is
+learned (Figure~\ref{fig:curves}).
+
+Our absolute values are higher than the paper's, and the sideflip gap is closed. This
+is plausibly due to differences in training setup: the simulator (Isaac Gym vs.\
+Bullet), the PPO implementation and hyper-parameters, 4096 parallel environments,
+and above all the training budget (300M samples here vs.\ tens of millions in the
+paper, e.g.\ 67M for spinkick in its Table 2). At the paper's budget (around 66M samples) our sideflip policies show a
+similar picture to the paper: 0.51 without RSI vs.\ 0.60 with RSI
+(Table~\ref{tab:speed}). Our numbers should therefore be compared with the paper
+qualitatively, not digit by digit.
+
+\paragraph{RSI speeds up learning.} The final numbers hide a large difference in
+learning speed on both motions (Figure~\ref{fig:curves}, Table~\ref{tab:speed}).
+With uniform RSI the 0.6 threshold is reached with 29\% (spinkick) and 38\%
+(sideflip) fewer samples, and the 0.8 threshold with 21\% and 23\% fewer samples.
+The gap is largest on the harder motion: on sideflip at 79M samples, uniform RSI is
+at 0.76 while no RSI is still at 0.49.
+
+The test videos show what this means in practice. On spinkick at 53M samples,
+\emph{all three} no-RSI policies fall during the third repetition of the clip
+($t \approx 2.9$--$3.3$\,s) and lie on the ground for the remaining 7\,s, while all
+three uniform-RSI policies stay upright for the full 10\,s
+(Figure~\ref{fig:frames-spinkick}). On sideflip at 66M samples, all three no-RSI
+policies complete the first flip but fall on the second one
+(Figure~\ref{fig:frames-sideflip}, Table~\ref{tab:flips}). With more training the no-RSI policies catch
+up and no longer fall.
+
+This failure mode is what RSI is designed to prevent. Without RSI, every training
+episode starts at $t=0$ and early termination stops it as soon as the character
+falls. The agent therefore rarely experiences the later repetitions of the clip,
+and in particular the slightly perturbed states in which it enters them after its
+own imperfect landing. With RSI, episodes start throughout the clip, so these
+states are practiced from the start of training. Interestingly, the spinkick no-RSI
+fall starts at clip phase $\approx 0.37$--$0.57$\,s (spin take-off), the same phase
+that FRSI identifies as the hardest (Section~\ref{sec:frsi-results}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{spinkick_frames.pdf}
+  \caption{Spinkick failure example. Frames from the test videos of seed 0
+  (evaluation protocol: start at $t=0$, no early termination, so a fallen character
+  is not reset; the clip repeats every 1.28\,s). Row 1: without RSI, after 52M
+  samples, the policy loses balance in the spin take-off of the third repetition
+  ($t \approx 2.9$\,s) and stays on the ground. The same happens for seeds 1 and 2.
+  Row 2: with uniform RSI and the same budget, the policy stays upright (all 3
+  seeds). Row 3: without RSI after 300M samples, the failure is gone.}
+  \label{fig:frames-spinkick}
+\end{figure}
+
+\subsection{Extension: failure-prioritized RSI}
+\label{sec:frsi-results}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\linewidth]{rsi_spinkick_frsi_heatmap.pdf}\\[4pt]
+  \includegraphics[width=0.85\linewidth]{rsi_sideflip_frsi_heatmap.pdf}
+  \caption{FRSI statistics over training (mean over 3 seeds), spinkick (top) and
+  sideflip (bottom). Left: estimated failure rate (ET within 0.5\,s) per start bin.
+  Right: start-bin sampling probability relative to uniform ($1 = $ uniform RSI).}
+  \label{fig:heatmap}
+\end{figure}
+
+\paragraph{Spinkick: no effect.} FRSI performs on par with uniform RSI: final normalized
+return $0.910 \pm 0.004$ vs.\ $0.913 \pm 0.001$, and indistinguishable learning
+curves (Figure~\ref{fig:curves}, top; Table~\ref{tab:speed}). The heatmap
+(Figure~\ref{fig:heatmap}, top) explains why:
+\begin{enumerate}
+  \item \emph{First $\sim$25M samples:} the policy falls from almost every start
+  phase (failure rates close to 1), so all bins look equally hard and the
+  distribution stays close to uniform.
+  \item \emph{$\sim$30M samples onwards:} early terminations become rare
+  everywhere. The estimated failure rate drops to $\approx$0.01 in almost every bin,
+  which is the floor set by the prior given the effective number of counts.
+  \item \emph{$\sim$60M--110M samples:} the only exception is bins 5--6
+  (0.40--0.56\,s of the clip, the spin take-off and start of the kick), with failure
+  rates of 5--9\%. FRSI correctly picks them out and samples them up to
+  $1.5$--$1.9\times$ more often than uniform.
+  \item \emph{After $\sim$130M samples:} these phases are mastered as well and the
+  distribution returns to uniform for the rest of training.
+\end{enumerate}
+Over the whole run the start distribution is almost uniform, which explains the
+identical results.
+
+\paragraph{Sideflip: a persistent signal.} On sideflip, the failure statistics
+behave very differently (Figure~\ref{fig:heatmap}, bottom):
+\begin{enumerate}
+  \item \emph{From the start:} the difficulty is concentrated. After 13M samples,
+  starts in 0.46--1.37\,s (take-off and airborne flip) fail almost always
+  ($\hat{p}^{\,\text{fail}} \approx 1$), while starts in the run-up and landing
+  (before 0.30\,s and after 1.52\,s) almost never fail. FRSI immediately samples the
+  flip $1.6\times$ more often than uniform and the easy phases $0.55\times$ as often.
+  \item \emph{25M--60M samples:} the hard region shrinks towards the end of the
+  flip. Bin 8 (1.22--1.37\,s, the end of the rotation before landing) peaks at
+  $2.8\times$ uniform at 39M samples.
+  \item \emph{60M samples until the end:} bins 5 and 7 (0.76--0.91\,s and
+  1.07--1.22\,s, inside the flip) keep a failure rate of 15--20\% \emph{until the end
+  of training} and stay sampled at $1.7$--$1.9\times$ uniform. On average over the
+  run, 30\% of the training episodes start in bins 5--7, vs.\ 19\% under uniform RSI.
+\end{enumerate}
+
+\paragraph{Sideflip: performance.} FRSI gives a clear early advantage, which then
+fades:
+\begin{itemize}
+  \item \emph{Early (around 66M samples):} all three FRSI runs reach 0.6 at the
+  65.7M evaluation (uniform RSI: 65.7M, 65.7M and 78.8M; no RSI: $114 \pm 6$M). At 66M it
+  is at $0.71 \pm 0.05$ vs.\ $0.60 \pm 0.11$ for uniform RSI, with half the body
+  position error (0.13\,m vs.\ 0.26\,m; no RSI: 0.44\,m). The videos confirm this
+  (Figure~\ref{fig:frames-sideflip}, Table~\ref{tab:flips}): the FRSI policies complete
+  3.3 of the 4 flips of the test episode on average, vs.\ 2.3 for uniform RSI and 1.0
+  for no RSI.
+  \item \emph{Mid-training (150M--240M samples):} FRSI is slightly behind uniform
+  RSI ($\approx 0.02$ lower; 197M vs.\ 162M samples to reach 0.8), with a larger
+  spread between seeds.
+  \item \emph{Final:} identical within noise ($0.832 \pm 0.013$ vs.\
+  $0.842 \pm 0.006$).
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{sideflip_frames.pdf}
+  \caption{Sideflip after 66M samples, seed 0, test protocol (start at $t=0$, no
+  early termination). The clip repeats every 2.44\,s, so a 10\,s test episode contains
+  4 flips. No RSI (top) completes the first flip and falls on the second one. Uniform RSI
+  (middle) falls on the third flip. FRSI (bottom) completes all four. Statistics over
+  the 3 seeds are in Table~\ref{tab:flips}.}
+  \label{fig:frames-sideflip}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Sideflip after 66M samples: number of flips (out of 4) completed before
+  the first fall in the 10\,s test video, and the normalized return of that rollout.}
+  \label{tab:flips}
+  \begin{tabular}{lccccc}
+    \toprule
+    Condition & Seed 0 & Seed 1 & Seed 2 & Mean flips & Mean return \\
+    \midrule
+    No RSI      & 1 & 1 & 1 & 1.0 & 0.51 \\
+    Uniform RSI & 2 & 4 & 1 & 2.3 & 0.62 \\
+    FRSI (ours) & 4 & 3 & 3 & \textbf{3.3} & \textbf{0.70} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Discussion}
+
+\paragraph{When does failure-prioritized RSI help?} The two motions give a consistent
+picture. FRSI helps only when two conditions hold: the failures are concentrated in
+a few phases, and the failure signal stays informative long enough to change the start
+distribution. On spinkick, falls disappear everywhere after $\sim$30M samples, so
+the sampler has nothing to act on. On sideflip, the policy falls in the flip for most
+of training, and concentrating the starts there makes the flip robust sooner, which is
+exactly the bottleneck of the test episode.
+
+\paragraph{Why does the advantage fade?} Two effects plausibly explain the
+mid-training slowdown on sideflip:
+\begin{itemize}
+  \item \emph{Persistently hard phases keep their extra samples.} Bins 5 and 7 keep a
+  15--20\% failure rate until the end of training, so FRSI keeps spending
+  $\sim$1.5$\times$ their share of episodes on them even when more training no longer
+  improves them. The easy phases (run-up, landing) get only $0.8\times$ their uniform
+  share, although their tracking quality still improves until the end.
+  \item \emph{Early termination is a coarse signal.} Once the policy stops falling
+  in a phase, FRSI no longer distinguishes it from the others, even though the
+  tracking quality, which is what the return measures, may still differ.
+\end{itemize}
+Both point to the same fix: prioritize by \emph{learning progress} or by a graded
+error signal rather than by raw failure rate, or anneal $\lambda$ towards 0 during
+training.
+
+\section{Limitations}
+\begin{itemize}
+  \item Two motions, three seeds per condition. The sideflip early advantage holds
+  on average and in 2 of 3 seeds (66M return 0.77/0.68/0.68 for FRSI vs.\
+  0.61/0.70/0.49 for uniform RSI; similarly for the flip counts in
+  Table~\ref{tab:flips}), so it is suggestive rather than significant. The
+  mid-training and final differences ($\approx$0.01--0.02) are within noise.
+  \item Evaluations every $\approx$13M samples limit the resolution of
+  samples-to-threshold numbers; the 66M advantage spans one or two evaluations.
+  \item The flip counts in Table~\ref{tab:flips} come from one deterministic test
+  rollout per policy.
+  \item FRSI hyper-parameters ($\lambda$, $\alpha$, $H$, decay, $K$) were set a
+  priori and not tuned, and were the same for both motions.
+  \item With our 300M-sample budget, the no-RSI baseline catches up on sideflip, so
+  the large final gap of the paper is not reproduced. A comparison at the paper's
+  budget can only be made through our learning curves (Table~\ref{tab:speed}).
+\end{itemize}
+
+\section{Possible next steps}
+\begin{enumerate}
+  \item \textbf{Learning-progress prioritization:} weight bins by the recent
+  \emph{change} in failure rate or tracking error, so that phases that are no longer
+  improving lose their extra samples (cf.\ the sideflip mid-training slowdown).
+  \item \textbf{Tracking-error-based prioritization:} replace the failure rate by the
+  mean per-step imitation error (or $1-$reward) of episodes started in each bin. This
+  signal stays informative after falls disappear. It only requires changing the
+  statistic accumulated in \code{FailureRSISampler.update}.
+  \item \textbf{Annealing:} decrease $\lambda$ from 0.5 to 0 during training to keep
+  the early advantage of FRSI without the mid-training cost.
+  \item \textbf{Combine with backflip:} run FRSI on the backflip setup studied
+  separately in the project.
+\end{enumerate}
+
+\section{Reproducing the results}
+All code, configs, figures and videos are on branch \code{jiahua/mimickit}. Trained
+models and raw logs (\code{output/rsi\_\{spinkick,sideflip\}/\{norsi,rsi,frsi\}/seed\{0,1,2\}/})
+are not in git. They are backed up on the RunPod network volume
+(\code{/workspace/results/}) and can be shared on request.
+\begin{small}
+\begin{verbatim}
+# environment on a fresh pod (Isaac Gym Preview 4, Python 3.8, torch 2.4.1)
+bash scripts/runpod/setup_runpod.sh
+# spinkick: no RSI and uniform RSI, then FRSI (3 seeds each)
+bash scripts/run_rsi_experiment.sh
+bash scripts/runpod/run_frsi.sh
+# sideflip: all three conditions, 3 seeds
+MOTION=sideflip CONDS="norsi rsi frsi" bash scripts/runpod/run_frsi.sh
+# figures and tables
+python scripts/plot_rsi_results.py --root output/rsi_sideflip \
+       --motion sideflip --out figures/
+# videos
+python scripts/record_video.py --arg_file <args file> \
+       --model_file <model.pt> --out <video.mp4> --seconds 10
+\end{verbatim}
+\end{small}
+Main configs:
+\begin{small}
+\begin{verbatim}
+data/envs/deepmimic_humanoid_{spinkick,sideflip}_{norsi,rsi,frsi}_env.yaml
+args/deepmimic_humanoid_{spinkick,sideflip}_{norsi,rsi,frsi}_args.txt
+\end{verbatim}
+\end{small}
+
+\begin{thebibliography}{9}
+\bibitem{peng2018deepmimic}
+X.~B. Peng, P.~Abbeel, S.~Levine, M.~van de Panne.
+\newblock DeepMimic: Example-Guided Deep Reinforcement Learning of Physics-Based
+Character Skills.
+\newblock \emph{ACM Transactions on Graphics (SIGGRAPH)}, 37(4), 2018.
+
+\bibitem{mimickit}
+X.~B. Peng.
+\newblock MimicKit: a reinforcement learning framework for motion imitation and
+control.
+\newblock \url{https://github.com/xbpeng/MimicKit}.
+\end{thebibliography}
+
+\end{document}

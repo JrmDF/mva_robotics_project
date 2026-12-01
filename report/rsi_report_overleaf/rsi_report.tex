@@ -1,0 +1,328 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+\graphicspath{{figures/}}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\emergencystretch=2em
+
+\title{Reference State Initialization for DeepMimic: \\
+       Reproduction on \emph{Spinkick} and a Failure-Prioritized Extension}
+\author{MVA Robotics project --- progress report (branch \code{jiahua/mimickit})}
+\date{November 23, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We reproduce the reference state initialization (RSI) ablation of DeepMimic
+\cite{peng2018deepmimic} on the \emph{spinkick} motion with MimicKit
+\cite{mimickit} and Isaac Gym, training a humanoid with PPO for 300M samples per
+run and 3 seeds per condition. Using the paper's evaluation protocol (fixed start at
+$t=0$, no early termination), we confirm the paper's finding for this motion: the
+final performance with and without RSI is close (0.913 vs.\ 0.892 normalized
+return; paper: 0.848 vs.\ 0.858). In addition, we observe that RSI clearly speeds up
+learning, saving 20--30\% of the samples needed to reach a given return. As an
+extension, we implement \emph{failure-prioritized RSI}, which samples start phases
+with a high early-termination rate more often. The sampler correctly identifies the
+hardest phase of the motion (the take-off of the kick, 0.40--0.56\,s), but it
+performs on par with uniform RSI (0.910 final normalized return, identical learning
+speed), because early terminations disappear almost entirely after $\sim$30M
+samples and the failure signal stops being informative.
+\end{abstract}
+
+\section{Setup}
+
+\paragraph{Task.} A simulated humanoid (34-DoF MimicKit humanoid, PD position
+control at 30\,Hz, simulation at 120\,Hz) is trained to imitate the \emph{spinkick}
+reference clip (1.28\,s, looped). The per-step imitation reward is the DeepMimic
+reward (weighted joint pose, joint velocity, root pose/velocity and key-body
+position terms), which lies in $[0,1]$. Training episodes last at most 10\,s and are
+cut short by \emph{early termination} (ET) when the pose deviates from the
+reference by more than 1\,m (\code{pose\_termination}).
+
+\paragraph{Conditions.} All three conditions use identical networks, PPO
+hyper-parameters and rewards; they only differ in how the start time $t_0$ of a
+\emph{training} episode is chosen within the clip:
+\begin{itemize}
+  \item \textbf{No RSI}: $t_0 = 0$ always (column ``ET'' of Table 5 in the paper).
+  \item \textbf{Uniform RSI}: $t_0 \sim \mathcal{U}(0, T)$ (column ``RSI + ET'').
+  \item \textbf{Failure-prioritized RSI (FRSI)}: our extension, Section~\ref{sec:frsi}.
+\end{itemize}
+
+\paragraph{Training.} PPO from MimicKit's default DeepMimic configuration: actor and
+critic MLPs with 2 hidden layers of 1024 units, fixed action std 0.05, SGD with
+learning rate $10^{-4}$, $\gamma = 0.99$, TD($\lambda$) with $\lambda = 0.95$, clip
+ratio 0.2. We use 4096 parallel environments and 32 steps per iteration, i.e.\
+131k samples per iteration, and train for $3 \times 10^8$ samples (2289 iterations).
+Each condition is run with seeds 0, 1 and 2. Runs were done on a single RTX 4090
+(RunPod), two runs sharing the GPU at a time, about 75\,min per run.
+
+\paragraph{Evaluation protocol.} We follow the ablation protocol of the paper
+(Sec.~10.4): test episodes always start at $t = 0$ and early termination is
+disabled, so every test episode lasts the full 10\,s (300 control steps). We report
+the \emph{normalized return} $= \text{Test Return} / 300 \in [0,1]$, averaged over
+32 test episodes. A test evaluation is logged every 100 iterations
+($\approx$13.1M samples); this is the resolution of all ``samples to threshold''
+numbers below. Final values are the mean of the last 5 evaluations of each run,
+then mean $\pm$ standard deviation over the 3 seeds.
+
+\section{Failure-prioritized RSI}
+\label{sec:frsi}
+
+\paragraph{Motivation.} Uniform RSI spends the same number of episodes on every
+phase of the motion, although some phases (e.g.\ the take-off of a kick) are much
+harder than others (standing). The idea is to start more episodes in phases where
+the policy currently fails, similarly to prioritized experience replay or automatic
+curricula.
+
+\paragraph{Method.} The clip is split into $K = 16$ phase bins (0.08\,s each).
+For every bin $k$ we keep exponentially decayed counts $n_k$ (episodes that started in
+bin $k$) and $f_k$ (of those, episodes that hit early termination within a horizon
+$H = 0.5$\,s of the start). Only falls within $H$ are counted, so that a failure is
+attributed to the phase where the episode started rather than to wherever the
+character finally hits the ground. With a Beta(1,1) prior,
+\begin{equation}
+  \hat{p}^{\,\text{fail}}_k = \frac{f_k + 1}{n_k + 2}, \qquad
+  w_k = \frac{(\hat{p}^{\,\text{fail}}_k + \epsilon)^{\alpha}}
+             {\sum_j (\hat{p}^{\,\text{fail}}_j + \epsilon)^{\alpha}}, \qquad
+  P(k) = \frac{1-\lambda}{K} + \lambda\, w_k .
+\end{equation}
+A start bin is drawn from $P$, then $t_0$ is drawn uniformly inside the bin. The
+mixture with the uniform distribution guarantees that every phase keeps at least
+$(1-\lambda)/K$ of the probability mass; $\lambda = 0$ recovers uniform RSI exactly.
+We use $\lambda = 0.5$, $\alpha = 1$, $\epsilon = 0.05$ and a decay of $0.995$ per
+environment step (a memory of $\approx$200 steps). With $\lambda = 0.5$ no bin is
+ever sampled less than $0.5\times$ as often as under uniform RSI. Only the training start distribution changes; evaluation is
+unchanged.
+
+\paragraph{Implementation.} \code{mimickit/envs/adaptive\_rsi.py} contains a
+simulator-independent sampler (class \code{FailureRSISampler}). It is wired into
+\code{mimickit/envs/deepmimic\_env.py} via a new option \code{rsi\_mode: "failure"}.
+Statistics are only updated in training mode, and episodes running when the env
+switches to test mode are not counted. The per-bin failure rates and sampling
+probabilities are logged as \code{Rsi\_Fail\_XX} / \code{Rsi\_Prob\_XX}. The code is
+covered by unit tests (\code{tests/test\_adaptive\_rsi.py},
+\code{tests/test\_deepmimic\_env\_rsi.py}).
+
+\section{Results}
+
+\subsection{Reproduction: no RSI vs.\ uniform RSI}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{rsi_spinkick.pdf}
+  \caption{Spinkick, 3 seeds per condition (mean $\pm$ std shaded). From left to
+  right: normalized test return (dashed lines: paper Table 5), test return, test
+  episode length (always 300 because ET is disabled at test time), body position
+  tracking error, training return. Green: FRSI, blue: uniform RSI, red: no RSI.}
+  \label{fig:curves}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Final performance on spinkick (mean $\pm$ std over 3 seeds, 300M samples)
+  and the values reported in Table 5 of the DeepMimic paper.}
+  \label{tab:final}
+  \begin{tabular}{lccc}
+    \toprule
+    Condition & Normalized return & Paper (Table 5) & Body pos.\ error [m] \\
+    \midrule
+    No RSI          & $0.892 \pm 0.002$ & 0.858 & $0.032 \pm 0.000$ \\
+    Uniform RSI     & $0.913 \pm 0.001$ & 0.848 & $0.028 \pm 0.001$ \\
+    FRSI (ours)     & $0.910 \pm 0.004$ & ---   & $0.029 \pm 0.001$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Learning speed. Left: samples (millions) needed to first reach a
+  normalized test return threshold (resolution $\approx$13.1M; mean $\pm$ std over
+  seeds; all runs reached all thresholds). Right: normalized return at fixed sample
+  budgets.}
+  \label{tab:speed}
+  \begin{tabular}{lccc@{\hspace{2em}}cccc}
+    \toprule
+    & \multicolumn{3}{c}{Samples to reach [M]} & \multicolumn{4}{c}{Normalized return at} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-8}
+    Condition & 0.6 & 0.8 & 0.85 & 26M & 53M & 105M & 157M \\
+    \midrule
+    No RSI      & $74.4 \pm 6.2$  & $126.8 \pm 6.2$ & $166.2 \pm 6.2$ & 0.28 & 0.40 & 0.76 & 0.85 \\
+    Uniform RSI & $52.6 \pm 0.0$  & $100.6 \pm 6.2$ & $131.2 \pm 0.0$ & 0.39 & 0.63 & 0.82 & 0.88 \\
+    FRSI (ours) & $52.6 \pm 0.0$  & $105.0 \pm 0.0$ & $131.2 \pm 0.0$ & 0.39 & 0.63 & 0.81 & 0.88 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Consistency with the paper.} The paper's conclusion for spinkick is
+that RSI makes little difference to the final result (0.848 with RSI vs.\ 0.858
+without). We find the same: both conditions converge to a good imitation and
+differ by only 0.02 (Table~\ref{tab:final}). The final policies of both
+conditions are visually almost identical (Figure~\ref{fig:frames}, rows 3--4). (The ordering is reversed with respect to the paper, but
+both gaps are small.) This is in contrast with the
+backflip and sideflip in the paper (Table 5), where RSI changes the final return by
+0.06--0.11; among the acrobatic motions, spinkick is the one where RSI matters
+least.
+
+Our absolute values are higher than the paper's (0.89--0.91 vs.\ 0.85--0.86). This
+is expected and not a contradiction: the simulator (Isaac Gym vs.\ Bullet), the PPO
+implementation and its hyper-parameters, the number of parallel environments and the
+training budget (300M samples here vs.\ 67M in the paper's Table 2) all differ.
+Note that at the paper's budget (around 66M samples) our policies are still far from
+converged (0.60 without RSI, 0.68 with uniform RSI), so our numbers should be
+compared with the paper qualitatively, not digit by digit.
+
+\paragraph{New observation: RSI speeds up learning.} The final numbers hide a clear
+difference in learning speed (Figure~\ref{fig:curves}, Table~\ref{tab:speed}). With
+uniform RSI, the return is higher at every evaluation until $\sim$200M samples, and
+the thresholds 0.6 / 0.8 / 0.85 are reached with 29\% / 21\% / 21\% fewer samples.
+The largest gap is at 53M samples (0.63 vs.\ 0.40), see Figure~\ref{fig:frames}.
+At that point the policy trained without RSI performs a noticeably cruder motion:
+the leg is barely raised in the wind-up (phase 0.45\,s), the legs are not tucked in
+the airborne spin (0.72\,s) and the high kick (0.85\,s) is missing. The policy
+trained with uniform RSI already shows all three elements, although less cleanly
+than at the end of training. After 300M samples both policies are visually
+indistinguishable. Without RSI, the agent only reaches the later
+phases of the motion once it masters the earlier ones, so the end of the clip is
+learned late; with RSI all phases are practiced from the start.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{spinkick_frames.pdf}
+  \caption{Frames from the test videos (seed 0, evaluation protocol: start at
+  $t=0$, no early termination), second repetition of the clip, every 4 control
+  steps (0.13\,s). Columns give the phase within the 1.28\,s clip. Rows 1--2: after
+  52M samples; rows 3--4: final policies (300M samples). Full videos are in
+  \code{videos/} on the branch.}
+  \label{fig:frames}
+\end{figure}
+
+\subsection{Extension: failure-prioritized RSI}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth]{rsi_spinkick_frsi_heatmap.pdf}
+  \caption{FRSI statistics over training (mean over 3 seeds). Left: estimated
+  failure rate (ET within 0.5\,s) per start bin. Right: start-bin sampling probability
+  relative to uniform ($1 = $ uniform RSI).}
+  \label{fig:heatmap}
+\end{figure}
+
+\paragraph{Performance.} FRSI performs on par with uniform RSI: final normalized
+return $0.910 \pm 0.004$ vs.\ $0.913 \pm 0.001$, and indistinguishable learning
+curves (Figure~\ref{fig:curves}, green vs.\ blue; Table~\ref{tab:speed}). The
+differences are within seed-to-seed variation and below the 13M-sample evaluation
+resolution. It brings no measurable gain on spinkick, but it does not hurt either.
+
+\paragraph{What the sampler does.} Figure~\ref{fig:heatmap} explains why.
+\begin{enumerate}
+  \item \emph{First $\sim$25M samples:} the policy falls from almost every start
+  phase (failure rates close to 1), so all bins look equally hard and the
+  distribution stays close to uniform.
+  \item \emph{$\sim$30M samples onwards:} early terminations become rare
+  everywhere. The estimated failure rate drops to $\approx$0.01 in almost every bin,
+  which is the floor set by the prior given the effective number of counts.
+  \item \emph{$\sim$60M--110M samples:} the only exception is bins 5--6
+  (0.40--0.56\,s of the clip, the spin take-off and start of the kick), with failure
+  rates of 5--9\%. FRSI correctly picks them out and samples them up to
+  $1.5$--$1.9\times$ more often than uniform (peak $1.85\times$ for seed 1 at 79M
+  samples).
+  \item \emph{After $\sim$130M samples:} these phases are mastered as well and the
+  distribution returns to uniform for the rest of training.
+\end{enumerate}
+So FRSI only deviates noticeably from uniform RSI for one phase, during
+$\sim$50M samples, and by less than a factor of two. Over the whole run the start
+distribution is almost uniform, which explains the identical results.
+
+\paragraph{Interpretation.} The method works as designed (it finds the
+hardest phase), but early termination is too coarse a difficulty signal for this
+motion. Once the policy stops falling, which happens early on spinkick, all phases
+look equally easy even though the tracking quality still varies between phases and
+keeps improving until the end of training (body position error in
+Figure~\ref{fig:curves}). For prioritization to matter, the difficulty signal must
+remain informative after the agent stops falling.
+
+\section{Limitations}
+\begin{itemize}
+  \item One motion only, and the one where the paper finds RSI to matter least. A
+  harder motion (backflip, sideflip) has more persistent failures and is a better
+  test bed for FRSI.
+  \item Three seeds per condition, so small differences such as $0.910$ vs.\ $0.913$
+  are not significant.
+  \item Evaluations every $\approx$13M samples limit the resolution of
+  samples-to-threshold numbers.
+  \item FRSI hyper-parameters ($\lambda$, $\alpha$, $H$, decay, $K$) were set a
+  priori and not tuned. A sharper weighting ($\alpha > 1$, larger $\lambda$) would
+  amplify the effect in the 60--110M window, but cannot help once failure rates are
+  uniformly close to zero.
+  \item No videos were recorded for FRSI yet (the policies are saved, see below).
+\end{itemize}
+
+\section{Possible next steps}
+\begin{enumerate}
+  \item \textbf{Tracking-error-based prioritization:} replace the failure rate by the
+  mean per-step imitation error (or $1-$reward) of episodes started in each bin. This
+  signal stays informative after falls disappear. It only requires changing the
+  statistic accumulated in \code{FailureRSISampler.update}.
+  \item \textbf{Harder motions:} run the three conditions on backflip, where the
+  paper reports a large RSI effect (0.791 vs.\ 0.730). The configs
+  \code{deepmimic\_humanoid\_backflip\_\{rsi,norsi\}} already exist.
+  \item Record FRSI videos and compare the take-off phase at $\approx$80M samples,
+  where the prioritization is strongest.
+\end{enumerate}
+
+\section{Reproducing the results}
+All code, configs, figures and videos are on branch \code{jiahua/mimickit}. Trained
+models and raw logs (\code{output/rsi\_spinkick/\{norsi,rsi,frsi\}/seed\{0,1,2\}/})
+are not in git. They are backed up on the RunPod network volume
+(\code{/workspace/results/rsi\_spinkick}) and can be shared on request.
+\begin{small}
+\begin{verbatim}
+# environment on a fresh pod (Isaac Gym Preview 4, Python 3.8, torch 2.4.1)
+bash scripts/runpod/setup_runpod.sh
+# no RSI and uniform RSI, 3 seeds
+bash scripts/run_rsi_experiment.sh
+# FRSI: setup + short check run + 3 seeds
+bash scripts/runpod/run_frsi.sh
+# figures and tables
+python scripts/plot_rsi_results.py --root output/rsi_spinkick \
+       --motion spinkick --out figures/
+# videos
+python scripts/record_video.py ...
+\end{verbatim}
+\end{small}
+Main configs:
+\begin{small}
+\begin{verbatim}
+data/envs/deepmimic_humanoid_spinkick_{norsi,rsi,frsi}_env.yaml
+args/deepmimic_humanoid_spinkick_{norsi,rsi,frsi}_args.txt
+\end{verbatim}
+\end{small}
+
+\begin{thebibliography}{9}
+\bibitem{peng2018deepmimic}
+X.~B. Peng, P.~Abbeel, S.~Levine, M.~van de Panne.
+\newblock DeepMimic: Example-Guided Deep Reinforcement Learning of Physics-Based
+Character Skills.
+\newblock \emph{ACM Transactions on Graphics (SIGGRAPH)}, 37(4), 2018.
+
+\bibitem{mimickit}
+X.~B. Peng.
+\newblock MimicKit: a reinforcement learning framework for motion imitation and
+control.
+\newblock \url{https://github.com/xbpeng/MimicKit}.
+\end{thebibliography}
+
+\end{document}
