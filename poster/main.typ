@@ -411,27 +411,18 @@
         ..flip-bar([No RSI], c-norsi, 1.0, [1 · 1 · 1]), text(size: 21pt, weight: "bold")[0.44 m],
         ..flip-bar([RSI], c-rsi, 2.3, [2 · 4 · 1]), text(size: 21pt, weight: "bold")[0.26 m],
         ..flip-bar([FRSI], c-frsi, 3.3, [4 · 3 · 3]), text(size: 21pt, weight: "bold")[0.13 m],
+        ..flip-bar([RC], c-rc, 3.3, [4 · 3 · 3]), text(size: 21pt, weight: "bold")[0.13 m],
       )
     }
     #v(4mm)
     // ⑤ Reverse curriculum — reserved for Jérémy
     #section-title("5", [Reverse curriculum (RC)])
-    #todo(100mm, [Reserved for the RC results (Jérémy)])
-    #v(6mm)
-    #{
-      set par(justify: false, spacing: 0pt, leading: 0.45em)
-      line(length: 100%, stroke: 1pt + ink.lighten(75%))
-      v(3mm)
-      text(size: 17pt, weight: "bold")[References]
-      v(2.5mm)
-      set text(size: 13pt, fill: ink.lighten(25%))
-      grid(columns: (auto, 1fr), column-gutter: 2mm, row-gutter: 2mm,
-        ..references.enumerate().map(((i, r)) => ([[#(i + 1)]], r)).flatten())
-      v(5mm)
-      grid(columns: (auto, 1fr, auto, 1fr), column-gutter: 4mm, align: horizon,
-        qr-code(code-url), qr-label([Code], [GitHub repository]),
-        todo-qr, qr-label([Videos], [all test rollouts]))
-    }
+    #stack(spacing: 3mm,
+      step-label([A], [Slower gain]),
+      image("figs/rc_curves.svg", width: 100%))
+    #stack(spacing: 3mm,
+      step-label([B], [RC spends too much time on non-rewarding stages]),
+      image("figs/rc_return_vs_stage.svg", width: 100%))
   ],
 )
 
