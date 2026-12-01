@@ -106,7 +106,7 @@
 // ======================================================================
 // Mini diagram: x = training progress, y = start phase t0 within the clip [0, T].
 #let pw = 100mm
-#let ph = 32mm
+#let ph = 27mm
 #let ycoord(p) = (1 - p) * ph   // phase in [0,1] → vertical offset from the top
 #let bar = 3.5mm                // thickness of a single start point
 
@@ -242,9 +242,9 @@
   },
 )
 #v(4mm)
-#align(center, text(size: 16pt, fill: muted)[
-  *Our setup:* MimicKit [4] · spinkick (1.28 s) and sideflip (2.44 s) · PPO, 4096 envs, 300M samples, 3 seeds · RC runs on Newton
-  #h(0.5em)|#h(0.5em) *Test:* start at $t = 0$, no ET, 10 s; normalized return = return / 300 ∈ [0, 1]
+#align(center, text(size: 18pt, fill: ink.lighten(30%))[
+  *Setup:* MimicKit [4] · spinkick (1.28 s), sideflip (2.44 s) · PPO, 4096 envs, 300M samples, 3 seeds · RC on Newton
+  #h(0.4em)|#h(0.4em) *Test:* from $t = 0$, no ET, 10 s; return / 300 ∈ [0, 1]
 ])
 
 #v(6mm)
@@ -288,7 +288,7 @@
     place(left + horizon, rect(width: flips / 4 * 100%, height: 7mm, fill: color, radius: 1.5mm))
   }),
   text(size: 21pt, weight: "bold")[#str(calc.round(flips, digits: 1)).replace(regex("^(\d)$"), m => m.text + ".0")],
-  text(size: 16pt, fill: muted)[seeds #seeds],
+  text(size: 16pt, fill: muted)[#seeds],
 )
 
 #let bonus-tile(head, value, label) = block(width: 100%, inset: (x: 4mm, y: 4mm), radius: 3mm,
@@ -316,6 +316,13 @@
 }
 
 
+#let references = (
+  [X. B. Peng, P. Abbeel, S. Levine, M. van de Panne. _DeepMimic: Example-Guided Deep RL of Physics-Based Character Skills._ SIGGRAPH, 2018.],
+  [C. Florensa, D. Held, M. Wulfmeier, M. Zhang, P. Abbeel. _Reverse Curriculum Generation for Reinforcement Learning._ CoRL, 2017.],
+  [T. Schaul, J. Quan, I. Antonoglou, D. Silver. _Prioritized Experience Replay._ ICLR, 2016.],
+  [X. B. Peng. _MimicKit: A Reinforcement Learning Framework for Motion Imitation and Control._ github.com/xbpeng/MimicKit.],
+)
+
 // ======================================================================
 // Two columns: ② Method + ③ RSI  |  ④ FRSI + ⑤ RC
 // ======================================================================
@@ -335,7 +342,7 @@
       method-card(c-rc, [RC], [reverse curriculum [2]], plot-rc,
         [$t_0 = k/N T, quad k: N-1 -> 0$], none),
       method-card(c-frsi, [FRSI], [failure-prioritized [3]], plot-frsi,
-        text(size: 19pt)[$P(k) = (1-lambda)/K + lambda w_k, thin w_k prop hat(p)_k^"fail"$], none),
+        text(size: 19pt)[$P(k) = 1/2 dot 1/K + 1/2 dot w_k$ \ #text(size: 16pt)[$w_k prop$ recent fall rate of phase bin $k$]], none),
     )
     #v(6mm)
     #section-title("3", [RSI: learned, or just learned faster?])
@@ -350,11 +357,35 @@
       h(2mm)
     })
     #v(4mm)
-    #image("figs/sideflip_frames_66M_norsi_rsi.png", width: 100%)
+    #{
+      set par(justify: false, spacing: 0pt)
+      let times = ([1.2 s \ flip 1], [3.7 s \ flip 2], [4.1 s], [6.3 s \ flip 3], [8.5 s \ flip 4])
+      let row(key) = range(5).map(j => image("figs/frames/sideflip66M_" + key + "_" + str(j) + ".png", width: 100%))
+      align(center, box(width: 80%, grid(
+        columns: (14mm, 1fr, 1fr, 1fr, 1fr, 1fr),
+        column-gutter: 1.5mm,
+        row-gutter: 1.5mm,
+        align: center + horizon,
+        [], ..times.map(t => text(size: 15pt, fill: muted)[#t]),
+        rotate(-90deg, reflow: true, text(size: 18pt, weight: "bold", fill: c-norsi)[No RSI]), ..row("norsi"),
+        rotate(-90deg, reflow: true, text(size: 18pt, weight: "bold", fill: c-rsi)[RSI]), ..row("rsi"),
+      )))
+      v(2mm)
+      text(size: 15pt, fill: muted)[Ours, sideflip after 66M samples (seed 0, test from $t = 0$): No RSI falls on the 2nd flip; RSI on the 3rd.]
+    }
     // --- step B: what we add ---
     #stack(spacing: 3mm,
       step-label([B], [Ours: with more samples, No RSI catches up]),
       image("figs/rsi_speed.svg", width: 100%))
+    #v(3mm)
+    #{
+      set par(justify: false, spacing: 0pt)
+      set text(size: 18pt, hyphenate: false)
+      stack(spacing: 3mm,
+        [#text(fill: c-rsi, weight: "bold")[✓ Caught up:] body position error at 300M is the same (0.032 vs 0.028 m spinkick, 0.054 vs 0.050 m sideflip).],
+        [#text(fill: accent, weight: "bold")[✗ But fragile:] tested from random starts, No RSI's sideflip return drops to 0.44 (RSI: 0.78).],
+      )
+    }
   ],
   [
     #set block(spacing: 5mm)
@@ -368,22 +399,39 @@
       image("figs/frsi_curves.svg", width: 100%))
     #{
       set par(justify: false, spacing: 0pt)
-      step-label([C], [Snapshot at 66M (sideflip): flips before the first fall])
+      step-label([C], [Snapshot at 66M (sideflip)])
       v(4mm)
       grid(
-        columns: (auto, 1fr, auto, auto),
+        columns: (auto, 1fr, auto, auto, auto),
         column-gutter: 4mm,
         row-gutter: 3mm,
         align: horizon,
-        ..flip-bar([No RSI], c-norsi, 1.0, [1 · 1 · 1]),
-        ..flip-bar([RSI], c-rsi, 2.3, [2 · 4 · 1]),
-        ..flip-bar([FRSI], c-frsi, 3.3, [4 · 3 · 3]),
+        [], text(size: 15pt, fill: muted)[flips before the first fall (of 4)], [], text(size: 15pt, fill: muted)[per seed],
+        text(size: 15pt, fill: muted)[body error],
+        ..flip-bar([No RSI], c-norsi, 1.0, [1 · 1 · 1]), text(size: 21pt, weight: "bold")[0.44 m],
+        ..flip-bar([RSI], c-rsi, 2.3, [2 · 4 · 1]), text(size: 21pt, weight: "bold")[0.26 m],
+        ..flip-bar([FRSI], c-frsi, 3.3, [4 · 3 · 3]), text(size: 21pt, weight: "bold")[0.13 m],
       )
     }
     #v(4mm)
     // ⑤ Reverse curriculum — reserved for Jérémy
     #section-title("5", [Reverse curriculum (RC)])
-    #todo(140mm, [Reserved for the RC results (Jérémy)])
+    #todo(100mm, [Reserved for the RC results (Jérémy)])
+    #v(6mm)
+    #{
+      set par(justify: false, spacing: 0pt, leading: 0.45em)
+      line(length: 100%, stroke: 1pt + ink.lighten(75%))
+      v(3mm)
+      text(size: 17pt, weight: "bold")[References]
+      v(2.5mm)
+      set text(size: 13pt, fill: ink.lighten(25%))
+      grid(columns: (auto, 1fr), column-gutter: 2mm, row-gutter: 2mm,
+        ..references.enumerate().map(((i, r)) => ([[#(i + 1)]], r)).flatten())
+      v(5mm)
+      grid(columns: (auto, 1fr, auto, 1fr), column-gutter: 4mm, align: horizon,
+        qr-code(code-url), qr-label([Code], [GitHub repository]),
+        todo-qr, qr-label([Videos], [all test rollouts]))
+    }
   ],
 )
 
@@ -402,7 +450,7 @@
     ..(
       [*RSI makes learning faster, not just possible:* 29–38% fewer samples; with enough samples No RSI catches up from $t = 0$, but stays fragile from other starts.],
       [*Falls are too coarse a signal for prioritizing:* FRSI targets the right phases, but reverts to uniform once falls vanish (spinkick, ≈30M); only a small early gain on the sideflip, same final return.],
-      [Third],
+      text(fill: muted)[_RC conclusion — to be added by Jérémy_],
     ).enumerate().map(((i, t)) => grid(columns: (10mm, 1fr), column-gutter: 1mm,
       text(size: 26pt, weight: "bold", fill: accent)[#(i + 1)],
       text(size: 19pt, hyphenate: false, t))),
@@ -413,26 +461,3 @@
 
 
 #v(4mm)
-#v(1fr)
-#let references = (
-  [X. B. Peng, P. Abbeel, S. Levine, M. van de Panne. _DeepMimic: Example-Guided Deep RL of Physics-Based Character Skills._ SIGGRAPH, 2018.],
-  [C. Florensa, D. Held, M. Wulfmeier, M. Zhang, P. Abbeel. _Reverse Curriculum Generation for Reinforcement Learning._ CoRL, 2017.],
-  [T. Schaul, J. Quan, I. Antonoglou, D. Silver. _Prioritized Experience Replay._ ICLR, 2016.],
-  [X. B. Peng. _MimicKit: A Reinforcement Learning Framework for Motion Imitation and Control._ github.com/xbpeng/MimicKit.],
-)
-
-#line(length: 100%, stroke: 1pt + ink.lighten(75%))
-#v(3mm)
-#grid(
-  columns: (1fr, auto, auto, auto, auto),
-  column-gutter: 5mm,
-  align: (left + horizon, center + horizon, left + horizon, center + horizon, left + horizon),
-  {
-    set par(justify: true, spacing: 0pt, leading: 0.5em)
-    set text(size: 14pt, fill: ink.lighten(25%))
-    [*References* #h(3mm)]
-    references.enumerate().map(((i, r)) => [[#(i + 1)] #r]).join(h(4mm))
-  },
-  qr-code(code-url), qr-label([Code], [GitHub repository]),
-  todo-qr, qr-label([Videos], [all test rollouts]),
-)

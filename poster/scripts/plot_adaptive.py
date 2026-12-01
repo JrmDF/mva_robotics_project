@@ -80,7 +80,7 @@ LABELS = {
 def plot_curves():
     fig, axes = plt.subplots(1, 2, figsize=(262 * MM, 112 * MM), sharey=True)
     for ax, motion, title in zip(axes, ["spinkick", "sideflip"], ["Spinkick", "Sideflip"]):
-        runs = load_runs(os.path.join("output", f"rsi_{motion}"), HORIZON)
+        runs = load_runs(os.path.join("poster", "data", "isaacgym", motion), HORIZON)
         series = [
             ("rsi", "RSI", C_RSI, runs["rsi"], "-"),
             ("frsi", "FRSI", C_FRSI, runs["frsi"], "-"),
@@ -121,7 +121,7 @@ def plot_curves():
 
 def plot_start_where(motion="sideflip"):
     T = MOTION_LENGTHS[motion]
-    runs = load_runs(os.path.join("output", f"rsi_{motion}"), HORIZON)
+    runs = load_runs(os.path.join("poster", "data", "isaacgym", motion), HORIZON)
     probs = []
     for log in runs["frsi"].values():
         cols = sorted(k for k in log if k.startswith("Rsi_Prob_"))

@@ -44,7 +44,7 @@ plt.rcParams.update({
 
 
 def frsi_probs(motion):
-    runs = load_runs(os.path.join("output", f"rsi_{motion}"), HORIZON)["frsi"]
+    runs = load_runs(os.path.join("poster", "data", "isaacgym", motion), HORIZON)["frsi"]
     probs = []
     for log in runs.values():
         cols = sorted(k for k in log if k.startswith("Rsi_Prob_"))
@@ -100,7 +100,7 @@ def mean_std(seeds):
 def plot_curves():
     fig, axes = plt.subplots(1, 2, figsize=(262 * MM, 98 * MM), sharey=True)
     for ax, (motion, title) in zip(axes, MOTIONS):
-        runs = load_runs(os.path.join("output", f"rsi_{motion}"), HORIZON)
+        runs = load_runs(os.path.join("poster", "data", "isaacgym", motion), HORIZON)
         for cond, color, label in [("rsi", C_RSI, "RSI (uniform start)"), ("frsi", C_FRSI, "FRSI (ours)")]:
             x, ys = mean_std(runs[cond])
             m, s = ys.mean(0), ys.std(0)

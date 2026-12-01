@@ -68,9 +68,9 @@ def samples_to(x, ys, th):
 
 
 def main():
-    fig, axes = plt.subplots(1, 2, figsize=(262 * MM, 122 * MM), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(262 * MM, 108 * MM), sharey=True)
     for ax, (motion, title) in zip(axes, MOTIONS):
-        runs = load_runs(os.path.join("output", f"rsi_{motion}"), HORIZON)
+        runs = load_runs(os.path.join("poster", "data", "isaacgym", motion), HORIZON)
         res = {}
         for cond, color, label in [("rsi", C_RSI, "RSI (uniform start)"), ("norsi", C_NORSI, "No RSI (start at t = 0)")]:
             x, m, s, ys = mean_std(runs[cond])
