@@ -8,7 +8,7 @@
 
 #set page(
   paper: "a1",
-  margin: (x: 30mm, top: 20mm, bottom: 18mm),
+  margin: (x: 25mm, top: 10mm, bottom: 10mm),
   fill: white,
 )
 #set text(font: ("Helvetica Neue", "Helvetica", "Arial"), size: 28pt, fill: ink, lang: "en")
@@ -261,11 +261,14 @@
     let sec(n) = box(baseline: 22%, fill: accent, radius: 50%, width: 7.5mm, height: 7.5mm,
       align(center + horizon, text(size: 14pt, weight: "bold", fill: white)[#n]))
     let head(x) = text(size: 15pt, weight: "bold", fill: accent, tracking: 0.08em)[#upper(x)]
-    stack(spacing: 6.5mm,
-      stack(spacing: 2.5mm, head[Background],
+    stack(spacing: 7mm,
+      stack(spacing: 3mm, head[Background],
         [DeepMimic [1] learns character skills through motion imitation and optional task goals. We study imitation only.]),
-      stack(spacing: 2.5mm, head[Motivation],
-        [An episode ends at the first fall, so always starting at $t = 0$ limits access to difficult motion phases. RSI addresses this by starting from uniformly sampled reference states.]),
+      stack(spacing: 3mm, head[Motivation],
+        [Early termination limits access to difficult
+        motion phases when starting at $t = 0$.
+        RSI addresses this through uniform sampling
+        of reference states.]),
       stack(spacing: 3mm, head[Research questions],
         {
           set par(justify: false)
@@ -421,58 +424,142 @@
   [
     #set block(spacing: 4.5mm)
     #section-title("3", [RSI: learned, or just learned faster?])
-    #step-label([A], [Deepmimic: RSI is needed for dynamic skills])
+    #step-label([A], [DeepMimic: RSI is needed for dynamic skills])
     #block(width: 100%, inset: (left: 5mm, y: 1mm), stroke: (left: 3pt + c-rsi),
       text(size: 17pt, style: "italic", fill: ink.lighten(15%), hyphenate: false)[
         "RSI also appears vital for more dynamic skills that have significant flight phases …
         without RSI, the character often fails to reproduce the desired behaviours." [1]])
     #frame-strip("66M", width: 76%)
-    #cap[Ours, sideflip after *66M* (seed 0, test ①): No RSI falls on the 2nd flip, RSI on the 3rd. After *300M* No RSI lands all 4 flips (3/3 seeds; see videos).]
+    #cap[Sideflip (test ①): at *66M samples*,
+    RSI sustains two flips versus one without RSI (seed 0).
+    By *300M*, No RSI completes all four flips
+    (3/3 seeds).]   
     #step-label([B], [Ours: RSI learns faster, and is robust to the start])
     #image("figs/rsi_two_tests.svg", width: 100%)
-    #v(3mm)
+    #cap[RSI reaches 0.6 return with *29–38% fewer samples*.
+    No RSI eventually catches up from $t = 0$, but remains
+    less robust under random-start evaluation.]
+    #v(6mm)
     #section-title("6", [Results at a glance])
-    #{
-      set par(justify: false, spacing: 0pt)
-      set text(size: 15pt, hyphenate: false)
-      let hl = color.mix((accent, 10%), (white, 90%))
-      let best(x) = table.cell(fill: hl, text(weight: "bold")[#x])
-      let h(x) = text(size: 12.5pt, weight: "bold", fill: ink.lighten(20%))[#x]
-      let sm(x) = text(size: 11.5pt, fill: muted)[#x]
-      let m(name, c) = text(size: 15pt, weight: "bold", fill: c)[#name]
-      table(
-        columns: (auto,) + (1fr,) * 12,
-        align: (left + horizon,) + (center + horizon,) * 12,
-        inset: (x: 0.8mm, y: 2mm),
-        stroke: none,
-        table.hline(stroke: 1.2pt + ink.lighten(40%)),
-        [], table.cell(colspan: 2, h[samples to 0.6 [M]]), table.cell(colspan: 2, h[return \@66M ①]),
-        table.cell(colspan: 2, h[final return ①]), table.cell(colspan: 2, h[final return ②]),
-        table.cell(colspan: 2, h[error \@66M [m]]), table.cell(colspan: 2, h[error \@300M [m]]),
-        [], ..((sm[spin], sm[side]) * 6).flatten(),
-        table.hline(stroke: 0.8pt + ink.lighten(70%)),
-        m([No RSI], c-norsi), [74], [114], [0.60], [0.51], [0.89], [0.83], [0.79], best[0.44], [0.13], [0.44], [.032], [.054],
-        m([RSI], c-rsi), best[53], [70], best[0.68], [0.61], best[0.91], best[0.84], best[0.91], [0.78], best[0.09], [0.26], best[.028], best[.050],
-        m([FRSI], c-frsi), best[53], best[66], best[0.68], best[0.71], best[0.91], [0.83], best[0.91], best[0.79], best[0.09], best[0.13], [.029], [.054],
-        m([RC\*], c-rc), [92], [136], [0.39], [0.47], [0.87], [0.82], [—], [—], [0.57], [0.48], [.036], [.056],
-        table.hline(stroke: 1.2pt + ink.lighten(40%)),
-      )
-      v(1.5mm)
-      text(size: 12.5pt, fill: muted)[Mean of 3 seeds. Highlighted: best per column; No RSI's 0.44 is the robustness drop. Error = body position error. \*RC on Newton (others Isaac Gym); re-training one config shifts returns by up to 0.04, so compare speeds, not final digits; no test-② run for RC.]
-    }
+#{
+  set par(justify: false, spacing: 0pt)
+  set text(size: 15pt, hyphenate: false)
+
+  let hl = color.mix((accent, 10%), (white, 90%))
+  let best(x) = table.cell(
+    fill: hl,
+    text(weight: "bold")[#x],
+  )
+
+  let h(x) = text(
+    size: 12.5pt,
+    weight: "bold",
+    fill: ink.lighten(20%),
+  )[#x]
+
+  let sm(x) = text(size: 11.5pt, fill: muted)[#x]
+  let m(name, c) = text(
+    size: 15pt,
+    weight: "bold",
+    fill: c,
+  )[#name]
+
+  table(
+    columns: (auto,) + (1fr,) * 12,
+    align: (left + horizon,) + (center + horizon,) * 12,
+    inset: (x: 0.8mm, y: 2mm),
+    stroke: none,
+
+    table.hline(stroke: 1.2pt + ink.lighten(40%)),
+
+    [],
+    table.cell(colspan: 2, h[samples to 0.6 [M]]),
+    table.cell(colspan: 2, h[return \@66M ①]),
+    table.cell(colspan: 2, h[final return ①]),
+    table.cell(colspan: 2, h[final return ②]),
+    table.cell(colspan: 2, h[error \@66M [m]]),
+    table.cell(colspan: 2, h[error \@300M [m]]),
+
+    [], ..((sm[spin], sm[side]) * 6).flatten(),
+
+    table.hline(stroke: 0.8pt + ink.lighten(70%)),
+
+    m([No RSI], c-norsi),
+    [74], [114],
+    [0.60], [0.51],
+    [0.89], [0.83],
+    [0.79], [0.44],
+    [0.13], [0.44],
+    [0.032], [0.054],
+
+    m([RSI], c-rsi),
+    best[53], [70],
+    best[0.68], [0.61],
+    best[0.91], best[0.84],
+    best[0.91], [0.78],
+    best[0.09], [0.26],
+    best[0.028], best[0.050],
+
+    m([FRSI], c-frsi),
+    best[53], best[66],
+    best[0.68], best[0.71],
+    best[0.91], [0.83],
+    best[0.91], best[0.79],
+    best[0.09], best[0.13],
+    [0.029], [0.054],
+
+    m([RC\*], c-rc),
+    [92], [136],
+    [0.39], [0.47],
+    [0.87], [0.82],
+    [—], [—],
+    [0.57], [0.48],
+    [0.036], [0.056],
+
+    table.hline(stroke: 1.2pt + ink.lighten(40%)),
+  )
+
+  // Table caption
+  text(size: 12.5pt, fill: muted)[
+    Mean over 3 seeds; best values highlighted.
+    Error: body position error.
+    RC uses Newton;
+    test ② unavailable for RC.
+  ]
+  v(7mm)
+  // Limitations & Future Work
+  text(size: 24pt, weight: "bold", fill: accent)[
+    Limitations & Future Work
+  ]
+
+  v(1.5mm)
+  text(size: 20pt)[
+    - *Prioritization:* FRSI gains may depend on
+      motion-specific failure patterns.
+    - *Generality:* Transfer to goal-directed
+      tasks remains unexplored.
+  ]
+}
   ],
   [
     #set block(spacing: 4.5mm)
     #section-title("4", [FRSI: right phases, little gain])
-    #step-label([A], [FRSI over-samples the phases where the policy falls])
+    #step-label([A], [FRSI targets challenging motion phases])
     #align(center, image("figs/frsi_where.svg", width: 94%))
-    #step-label([B], [Why little gain: falls vanish long before the motion is learned])
+    #cap[FRSI concentrates sampling on high-failure phases
+    and gradually returns to uniform sampling as falls vanish.]
+    #step-label([B], [Falls vanish before motion mastery])
     #align(center, image("figs/fall_signal.svg", width: 94%))
-    #v(2mm)
+    #cap[On spinkick, falls vanish while tracking error persists.
+    On sideflip, FRSI improves early learning but yields
+    no final performance gain.]
+    #v(6mm)
     #section-title("5", [RC: a schedule that stalls])
     #step-label([A], [Return jumps when the start moves back #text(size: 16pt, weight: "regular", fill: muted)[(RC: Newton · RSI: Isaac Gym)]])
     #image("figs/rc_combined.svg", width: 100%)
-    #cap[Top: test ① return. Bottom: RC start of each seed. The start moves back after every 100 × 4096 *finished* episodes, so it nearly stops once episodes last the full 10 s. Backflip (no RSI run to compare): reaches $t_0 = 0$ at 79–92M.]
+    #cap[Longer episodes slow curriculum progression.
+    RC reaches 0.6 return later than RSI
+    (1.7–1.9× samples; different physics engines).]
   ],
 )
 #v(7mm)
@@ -486,18 +573,36 @@
     columns: (auto, 1fr, 1fr, 1fr, 1fr, auto),
     column-gutter: 7mm,
     align: (left + top,) * 6,
-    text(size: 28pt, weight: "bold", fill: accent)[Take- \ aways],
+    text(size: 28pt, weight: "bold", fill: accent)[Takeaways],
     ..(
-      [*RSI speeds learning up* (29–38% fewer samples). With enough samples No RSI catches up from $t = 0$: same return, same body error.],
-      [*…but only from $t = 0$.* Started at a random time, No RSI's sideflip return drops to 0.44 (RSI 0.78). The ablation test hides this.],
-      [*Falls are too coarse a signal.* FRSI finds the hard phases and helps early on the sideflip, but reverts to uniform once falls vanish.],
-      [*A fixed schedule stalls.* RC needs 1.7–1.9× more samples; it advances per finished episode, so it slows as the policy improves.],
+        [
+          *RSI accelerates learning.* \
+          RSI requires *29–38% fewer samples* to reach
+          0.6 return. Fixed-start training eventually
+          catches up.
+        ],
+        [
+          *RSI improves robustness.* \
+          Similar fixed-start returns mask a large
+          robustness gap on sideflip:
+          *0.44 vs. 0.78* under random starts.
+        ],
+        [
+          *Coarse failure signal.* \
+          FRSI targets difficult phases, but falls can
+          vanish before motion mastery, limiting its gains.
+        ],
+        [
+          *Stalled curriculum.* \
+          Episode-based RC slows as the policy improves:
+          longer episodes delay curriculum progression.
+        ],
     ).enumerate().map(((i, t)) => grid(columns: (8mm, 1fr), column-gutter: 1mm,
       text(size: 24pt, weight: "bold", fill: accent)[#(i + 1)],
       text(size: 17.5pt, hyphenate: false, t))),
     grid(columns: (auto, auto), column-gutter: 3mm, row-gutter: 3mm, align: horizon,
       qr-code(code-url), qr-label([Code], [GitHub]),
-      qr-code(video-url), qr-label([Videos], [all rollouts])),
+      qr-code(video-url), qr-label([Videos], [Rollouts])),
   )
     v(2.5mm)
   {
