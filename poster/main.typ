@@ -398,7 +398,7 @@
     ..rows.map(k => (rotate(-90deg, reflow: true, text(size: 15pt, weight: "bold", fill: col(k))[#name(k)]), ..row(k))).flatten(),
   )))
 }
-#let cap(body) = text(size: 15pt, fill: muted, hyphenate: false, body)
+#let cap(body) = text(size: 17pt, fill: ink.lighten(35%), hyphenate: false, body)
 
 // ======================================================================
 // ② methods — full width, one row
@@ -411,7 +411,7 @@
   method-card(c-rsi, [RSI], [DeepMimic [1]], plot-rsi, [$t_0 tilde cal(U)(0, T)$], none),
   method-card(c-rc, [RC], [reverse curriculum [2]], plot-rc, [$t_0 = k/N T, quad k: N-1 -> 0$], none),
   method-card(c-frsi, [FRSI], [failure-prioritized [3]], plot-frsi,
-    text(size: 17pt)[$P(k) = 1/2 dot 1/K + 1/2 dot w_k$, #text(size: 14pt)[$w_k prop$ fall rate]], none),
+    text(size: 18pt)[$P(k) = 1/2 dot 1/K + 1/2 dot w_k$ \ #text(size: 16pt)[$w_k prop$ recent fall rate of phase $k$]], none),
 )
 #v(-4mm)
 
@@ -429,18 +429,17 @@
       text(size: 17pt, style: "italic", fill: ink.lighten(15%), hyphenate: false)[
         "RSI also appears vital for more dynamic skills that have significant flight phases …
         without RSI, the character often fails to reproduce the desired behaviours." [1]])
-    #frame-strip("66M", width: 76%)
-    #cap[Sideflip (test ①): at *66M samples*,
-    RSI sustains two flips versus one without RSI (seed 0).
-    By *300M*, No RSI completes all four flips
-    (3/3 seeds).]   
+    #frame-strip("66M", width: 70%)
+    #cap[Sideflip after *66M* samples (seed 0, test ①): No RSI falls on the 2nd flip, RSI on the 3rd. After *300M*, No RSI lands all 4 flips (3/3 seeds).]
     #step-label([B], [Ours: RSI learns faster, and is robust to the start])
-    #image("figs/rsi_two_tests.svg", width: 100%)
-    #cap[RSI reaches 0.6 return with *29–38% fewer samples*.
-    No RSI eventually catches up from $t = 0$, but remains
-    less robust under random-start evaluation.]
+    #{
+      let ls(c) = box(baseline: -0.35em, line(length: 9mm, stroke: 3.2pt + c))
+      align(center, text(size: 17pt)[#ls(c-rsi) RSI #h(5mm) #ls(c-norsi) No RSI #h(9mm) #test-badge("1", false) #h(0.5mm) from $t = 0$ #h(5mm) #test-badge("2", true) #h(0.5mm) random start])
+    }
+    #align(center, image("figs/rsi_two_tests.svg", width: 94%))
+    #cap[RSI reaches 0.6 with *29–38% fewer samples*. No RSI catches up from $t = 0$ (①), but not from random starts (②).]
     #v(6mm)
-    #section-title("6", [Results at a glance])
+    #block(spacing: 0pt, below: 5mm, text(size: 30pt, weight: "bold", fill: ink)[Results at a glance])
 #{
   set par(justify: false, spacing: 0pt)
   set text(size: 15pt, hyphenate: false)
@@ -533,12 +532,15 @@
   ]
 
   v(1.5mm)
-  text(size: 20pt)[
-    - *Prioritization:* FRSI gains may depend on
-      motion-specific failure patterns.
-    - *Generality:* Transfer to goal-directed
-      tasks remains unexplored.
-  ]
+  {
+    set text(size: 18pt)
+    set list(spacing: 2.5mm)
+    list(
+      [*Scope:* two motions, 3 seeds, evaluated every 13M samples; RC on another engine.],
+      [*Next:* prioritize by tracking error, not falls; advance RC on success, not on episode count.],
+      [*Open:* motion-specific failure patterns; transfer to goal-directed tasks.],
+    )
+  }
 }
   ],
   [
@@ -546,20 +548,15 @@
     #section-title("4", [FRSI: right phases, little gain])
     #step-label([A], [FRSI targets challenging motion phases])
     #align(center, image("figs/frsi_where.svg", width: 94%))
-    #cap[FRSI concentrates sampling on high-failure phases
-    and gradually returns to uniform sampling as falls vanish.]
+    #cap[FRSI over-samples high-failure phases and returns to uniform as falls vanish.]
     #step-label([B], [Falls vanish before motion mastery])
     #align(center, image("figs/fall_signal.svg", width: 94%))
-    #cap[On spinkick, falls vanish while tracking error persists.
-    On sideflip, FRSI improves early learning but yields
-    no final performance gain.]
+    #cap[Spinkick: falls vanish while the error is still high. Sideflip: early gain, same final return.]
     #v(6mm)
     #section-title("5", [RC: a schedule that stalls])
-    #step-label([A], [Return jumps when the start moves back #text(size: 16pt, weight: "regular", fill: muted)[(RC: Newton · RSI: Isaac Gym)]])
-    #image("figs/rc_combined.svg", width: 100%)
-    #cap[Longer episodes slow curriculum progression.
-    RC reaches 0.6 return later than RSI
-    (1.7–1.9× samples; different physics engines).]
+    #text(size: 24pt, weight: "bold")[Return jumps when the start moves back] #h(2mm) #text(size: 16pt, fill: muted)[(RC: Newton · RSI: Isaac Gym)]
+    #align(center, image("figs/rc_combined.svg", width: 94%))
+    #cap[Longer episodes slow the curriculum: RC needs 1.7–1.9× more samples to reach 0.6 (different engines).]
   ],
 )
 #v(7mm)

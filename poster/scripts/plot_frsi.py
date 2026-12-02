@@ -59,7 +59,7 @@ def plot_where():
     cmap = LinearSegmentedColormap.from_list("v", ["#ffffff", "#e9e1f2", "#b79ad6", C_FRSI, "#2e1048"])
     fig, axes = plt.subplots(1, 2, figsize=(262 * MM, 86 * MM))
     notes = {
-        "spinkick": "falls vanish after ≈30M\n→ back to uniform",
+        "spinkick": "falls vanish after ≈30M;\nbrief re-focus at 60–110M",
         "sideflip": "airborne phase stays\nover-sampled",
     }
     for ax, (motion, title) in zip(axes, MOTIONS):

@@ -98,12 +98,9 @@ def rsi_two_tests():
     axes[1].annotate("No RSI from\nrandom starts", xy=(230, 0.42), xytext=(165, 0.2), fontsize=17, color=INK,
                      ha="center", va="center", arrowprops=dict(arrowstyle="->", color=INK, lw=1.4))
     axes[0].set_ylabel("Normalized test return")
-    handles = [Line2D([], [], color=C["rsi"], lw=3.2), Line2D([], [], color=C["norsi"], lw=3.2),
-               Line2D([], [], color=MUTED, lw=3), Line2D([], [], color=MUTED, lw=2.6, ls=(0, (4, 2.5)))]
-    labels = ["RSI", "No RSI", "test from t = 0, no ET", "test from random start, ET on"]
-    fig.legend(handles, labels, loc="upper center", ncol=4, frameon=False, fontsize=17,
-               handlelength=1.8, columnspacing=1.4, bbox_to_anchor=(0.5, 1.0))
-    fig.tight_layout(w_pad=2.0, rect=(0, 0, 1, 0.9))
+    # method legend only; the test-protocol legend (1 solid / 2 dashed) is drawn in main.typ
+    # legend (methods + test protocols) is drawn in main.typ, above the figure
+    fig.tight_layout(w_pad=2.0)
     fig.savefig(os.path.join(FIGS, "rsi_two_tests.svg"), transparent=True, bbox_inches="tight", pad_inches=0.02)
 
 
